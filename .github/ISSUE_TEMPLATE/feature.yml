@@ -1,0 +1,16 @@
+name: tweak idea
+description: something kick.com should do differently
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: what should change
+      description: what bothers you on kick.com and what the tweak would do about it.
+    validations:
+      required: true
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: does something already do this?
+      description: a twitch or youtube extension with the same tweak, or a kick extension that does it differently.

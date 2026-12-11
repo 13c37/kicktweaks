@@ -11,6 +11,10 @@
   the player plays tests/fixtures/clip.webm (served at /__clip.webm by the player suite) and copies kick's breakpoint
   reload: when the window crosses 1024px, the wrapper is rendered anew and the stream reloads from 0.
   kick keeps the picked quality in sessionStorage `stream_quality`; __bootQuality is what it found at start.
+  the volume control copies kick's radix slider: a pointer press on the track sets the volume, slider and `volume` cookie
+  together; setting video.volume directly leaves the slider and the cookie behind, like on kick. muted shows as 0.
+  (kick renders the controls only while the mouse is over the player; here they are always there.)
+  ?ad on a vod plays a preroll first, from /ads/… in the same <video>, like kick.
 -->
 <style>
   body { margin: 0; background: #0b0e0f; color: #eff1f2; font: 14px Inter, sans-serif; }
@@ -21,6 +25,7 @@
   #injected-channel-player { aspect-ratio: 16 / 9; background: #000; }
   #video-player { width: 100%; height: 100%; }
   #channel-chatroom { width: 340px; display: flex; flex-direction: column; }
+  .volume-track { display: inline-block; width: 100px; height: 16px; background: #333; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -41,6 +46,12 @@
 window.__bootQuality = sessionStorage.getItem('stream_quality');
 (() => {
   const app = document.getElementById('app');
+  const controls = `
+            <div data-testid="player-controls"><div class="volume">
+              <button type="button" aria-label="Mute (m)">mute</button>
+              <div><span class="volume-track" dir="ltr" data-orientation="horizontal"><span><span role="slider" aria-label="Volume"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></span></span></span></div>
+            </div></div>`;
   const pages = {
     home: () => `
       <section data-testid="home-featured">
@@ -51,7 +62,7 @@ window.__bootQuality = sessionStorage.getItem('stream_quality');
       <div id="channel-content">
         <div class="flex w-full shrink-0 flex-col">
           <div id="injected-channel-player">
-            <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-channel="${slug}" src="/__clip.webm" muted autoplay playsinline></video></div></div>
+            <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-channel="${slug}" src="/__clip.webm" muted autoplay playsinline></video></div></div>${controls}
           </div>
         </div>
         <div id="channel-masthead--${slug}">
@@ -67,10 +78,10 @@ window.__bootQuality = sessionStorage.getItem('stream_quality');
           <div data-index="1"><b>viewer2</b>: hi</div>
         </div>
       </aside>`,
-    vod: (slug, id) => `
+    vod: (slug, id, ad = new URLSearchParams(location.search).has('ad')) => `
       <div class="flex w-full shrink-0 flex-col">
         <div id="injected-channel-player">
-          <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-vod="${id}" src="/__clip.webm" autoplay playsinline></video></div></div>
+          <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-vod="${id}" src="${ad ? '/ads/__clip.webm' : '/__clip.webm'}" autoplay playsinline></video></div></div>${controls}
         </div>
       </div>
       <a data-testid="channel-username" href="/${slug}" data-route>${slug}</a>`,
@@ -85,7 +96,38 @@ window.__bootQuality = sessionStorage.getItem('stream_quality');
       : parts[1] === 'videos' && parts[2] ? pages.vod(parts[0], parts[2])
       : pages.other();
     window.__renders = (window.__renders || 0) + 1;
+    const video = document.getElementById('video-player');
+    if (!video) return;
+    video.volume = Number(document.cookie.match(/(?:^|; )volume=([^;]*)/)?.[1] ?? 0.5);
+    showVolume();
+    // the preroll ends, then kick loads the vod in the same <video>
+    if (video.getAttribute('src').startsWith('/ads/')) setTimeout(() => { video.src = '/__clip.webm'; video.play().catch(() => {}); }, 1500);
   }
+  const showVolume = () => {
+    const video = document.getElementById('video-player');
+    const slider = document.querySelector('[role="slider"][aria-label="Volume"]');
+    if (!video || !slider) return;
+    slider.setAttribute('aria-valuenow', String(video.muted ? 0 : Math.round(video.volume * 100)));
+    document.querySelector('button[aria-label^="Mute"], button[aria-label^="Unmute"]').setAttribute('aria-label', video.muted ? 'Unmute (m)' : 'Mute (m)');
+  };
+  // kick's slider: a press on the track sets the volume there; it unmutes, and 0 mutes
+  document.addEventListener('pointerdown', (e) => {
+    const track = e.target.closest?.('.volume-track');
+    if (!track) return;
+    const box = track.getBoundingClientRect();
+    const volume = Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * 100);
+    const video = document.getElementById('video-player');
+    video.volume = volume / 100;
+    video.muted = volume === 0;
+    document.cookie = `volume=${volume / 100}; path=/`;
+    showVolume();
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('button[aria-label^="Mute"], button[aria-label^="Unmute"]')) return;
+    const video = document.getElementById('video-player');
+    video.muted = !video.muted;
+    showVolume();
+  });
   // client-side routing like next.js: links navigate with history.pushState, back/forward re-render
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-route]');

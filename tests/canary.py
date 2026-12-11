@@ -78,11 +78,15 @@ async def main():
             failed |= bool(r.get('error') or r['missing'])
             print(('FAIL ' if r.get('error') or r['missing'] else 'PASS ') + f'{want} {url or "https://kick.com/"}', r)
 
+        # the vod a viewer would click on the channel's videos tab; kick's /api/v2/channels/<slug>/videos lists ids
+        # that are a 404 for some channels (checked 2026-12-11)
         vod = None
         for slug in channels[:5]:
-            api = await pg.evaluate("(slug) => fetch('/api/v2/channels/' + slug.replace(/^\\//, '') + '/videos').then(r => r.ok ? r.json() : null).catch(() => null)", slug)
-            if api and isinstance(api, list) and api and api[0].get('video', {}).get('uuid'):
-                vod = f'https://kick.com{slug}/videos/{api[0]["video"]["uuid"]}'
+            await pg.goto(f'https://kick.com{slug}/videos', wait_until='domcontentloaded')
+            await settle(pg, 'a[data-testid="media-card-thumbnail"][href*="/videos/"]')
+            href = await pg.evaluate("() => document.querySelector('a[data-testid=\"media-card-thumbnail\"][href*=\"/videos/\"]')?.getAttribute('href')")
+            if href:
+                vod = 'https://kick.com' + href
                 break
         if vod:
             await pg.goto(vod, wait_until='domcontentloaded')

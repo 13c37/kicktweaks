@@ -208,11 +208,12 @@ async def main():
         check('no page errors (two copies)', not st['errs'], st['errs'])
         await b.close()
 
-        # ── the release build: no test modules, empty panel ────────────────────
+        # ── the release build: the real modules, no test modules ──────────────
         b, pg, st = await setup(p, script=ROOT / 'kicktweaks.user.js')
         check('release build has no test hook', await ev(pg, '() => window.__kt === undefined'))
         await open_panel(pg)
-        check('release build: panel says no tweaks yet', await ev(pg, "() => document.querySelector('.kt-empty')?.textContent") == 'no tweaks yet')
+        names = await ev(pg, "() => [...document.querySelectorAll('.kt-head > span')].map(s => s.firstChild.textContent)")
+        check('release build: panel lists the real modules', 'player' in names and 'test tweak' not in names, names)
         check('no page errors (release build)', not st['errs'], st['errs'])
         await b.close()
 

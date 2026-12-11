@@ -7,12 +7,20 @@ pip install -r tests/requirements.txt
 python -m playwright install chromium
 node build.js --test
 python tests/core/suite.py
+python tests/player/suite.py
 ```
 
-`python tests/core/suite.py path/to/other.user.js` runs the checks against another build, e.g. the one on `main`, to see whether a check catches a bug.
+`python tests/<suite>/suite.py path/to/other.user.js` runs the checks against another build, e.g. the one on `main`, to see whether a check catches a bug.
 
 covers:
 - **core** (`tests/core`, with the test modules in `tests/core/module.js`): modules start with their defaults, a module that throws leaves the others running; page detection (home, channel, vod, clip, kick's own pages); `onRoute` on link clicks, `replaceState`, back / forward, not on query or hash changes; `observe` once per frame; every `SEL` entry matches the fixture on its pages; the settings panel (defaults, dependent fields, save, cleaning, refresh without reload, the reload toasts, switches stored and honoured after a reload, reset, esc, click outside, the shared `13c37:settings-open` event, kick's dark and light theme); a second copy of the script; the release build without test modules; page errors.
+- **player** (`tests/player`, on the release build): the fixture's player plays `tests/fixtures/clip.webm` (served with byte ranges, so it can seek) and reloads it like kick does when the window crosses 1024 px, including kick's second `play()` a few seconds later. checks: the fixture shows the bug with the tweak off; a vod keeps its position both ways and stays paused if it was; a live stream is not seeked; the quality is remembered across tabs and closed tabs, a tab keeps its own pick; scroll volume (off by default, steps, toast, mute at 0, only over the player); page errors.
+
+the clip is a 60 s, 64×36 test pattern, made with:
+
+```
+ffmpeg -f lavfi -i testsrc=size=64x36:rate=10:duration=60 -c:v libvpx-vp9 -b:v 20k -pix_fmt yuv420p -map_metadata -1 -fflags +bitexact tests/fixtures/clip.webm
+```
 
 ## live canary
 

@@ -10,6 +10,9 @@
 - **selectors: ids, `data-testid`, `aria-label`, element names. never tailwind classes.** every selector lives in one `SEL` table in `src/core.js`, so a kick update is fixed in one place and the canary (see below) checks all of them.
 - **spa-aware.** kick routes client-side; modules subscribe to the core's `onRoute` (history patch + `popstate`) and `observe` (one shared `MutationObserver`) instead of running once.
 - **tests: fixtures modelled on kick's markup, plus a live canary.** playwright suites run the built script on fixture pages with `GM_*` stand-ins (like xtweaks). a separate scheduled `canary.yml` loads real kick.com pages and checks that every `SEL` entry still matches, so kick changes show up as a failing check before users report them.
+- **player: fix what kick gets wrong, leave what it has.** kick already remembers the volume (cookie), and has keys for seek, theatre, fullscreen and mute, so kicktweaks adds no volume memory, unmute or keyboard tweaks. the 1024 px reload is answered by restoring a vod's position, speed and pause on the reloaded stream (the `<video>` node survives, so nothing has to be swapped); live streams are never seeked. quality is remembered by copying kick's own `sessionStorage['stream_quality']` into new tabs, not by clicking its menu.
+- **automatic theatre mode deferred.** theatre is a click away (`t`) and kick doesn't keep it; worth doing once there is a reliable way to tell kick's state apart from the button (its label doesn't change).
+- **the test build has the test modules only.** `node build.js --test` builds core + `tests/core/module.js`; the module suites run against the release build `kicktweaks.user.js`, which is what users install.
 - **greasy fork syncs from github.** one listing, synced from the raw url plus `GREASYFORK.md`, like xtweaks.
 
 ## rejected
@@ -20,5 +23,4 @@
 
 ## open
 
-- the resize reset: root cause not known yet (react remount on a breakpoint change, or the ivs player re-initialising on fullscreen). decides whether the fix is "keep the player node" or "restore position, quality and volume after a remount".
 - name and greasy fork listing: `kicktweaks` is free on github under 13c37; check greasy fork before publishing.

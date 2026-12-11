@@ -28,6 +28,7 @@ jobs:
       - run: node --check kicktweaks.user.js
       - run: node build.js --test
       - run: python tests/core/suite.py
+      - run: python tests/player/suite.py
 
   actionlint:
     runs-on: ubuntu-latest

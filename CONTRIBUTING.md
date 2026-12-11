@@ -23,7 +23,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - edit `src/`, never `kicktweaks.user.js`: `node build.js` writes it by plain concatenation (header, then core, modules and start inside one function). no dependencies, no bundler.
 - commit the built `kicktweaks.user.js` with its sources: userscript managers install and update from the raw github url.
 - module order in the settings panel is the `MODULES` list in `build.js`.
-- `node build.js --test` also writes `tests/.build/kicktweaks.test.user.js` (gitignored) with the test modules from `tests/core/module.js`; never ship those.
+- `node build.js --test` also writes `tests/.build/kicktweaks.test.user.js` (gitignored): the core with the test modules from `tests/core/module.js` instead of the real ones; never ship those. module suites (`tests/<id>/suite.py`) run against the release build.
 
 ### modules
 
@@ -55,7 +55,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### greasy fork
 
-not listed yet; planned with 0.1.0. it will sync from `https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js` and the additional info from `https://raw.githubusercontent.com/13c37/kicktweaks/main/GREASYFORK.md`, with the push webhook on this repo. once listed: add the link and badges to the readme and the release notes in `release.yml`, and set it as the repo homepage.
+not listed yet (needs the maintainer's account). it will sync from `https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js` and the additional info from `https://raw.githubusercontent.com/13c37/kicktweaks/main/GREASYFORK.md`, with the push webhook on this repo. once listed: add the link and badges to the readme and the release notes in `release.yml`, and set it as the repo homepage.
 
 ### other kick extensions
 

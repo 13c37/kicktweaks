@@ -8,6 +8,9 @@
   on (ids, data-testid, aria-label, element names, client-side routing with history.pushState), not kick's looks.
   modelled on kick.com in dec 2026 (see docs/research.md). when kick changes its markup, change this file first.
   ?light renders kick's light theme (<html class="light">).
+  the player plays tests/fixtures/clip.webm (served at /__clip.webm by the player suite) and copies kick's breakpoint
+  reload: when the window crosses 1024px, the wrapper is rendered anew and the stream reloads from 0.
+  kick keeps the picked quality in sessionStorage `stream_quality`; __bootQuality is what it found at start.
 -->
 <style>
   body { margin: 0; background: #0b0e0f; color: #eff1f2; font: 14px Inter, sans-serif; }
@@ -35,6 +38,7 @@
   </div>
 </div>
 <script>
+window.__bootQuality = sessionStorage.getItem('stream_quality');
 (() => {
   const app = document.getElementById('app');
   const pages = {
@@ -47,7 +51,7 @@
       <div id="channel-content">
         <div class="flex w-full shrink-0 flex-col">
           <div id="injected-channel-player">
-            <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-channel="${slug}" muted playsinline></video></div></div>
+            <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-channel="${slug}" src="/__clip.webm" muted autoplay playsinline></video></div></div>
           </div>
         </div>
         <div id="channel-masthead--${slug}">
@@ -66,7 +70,7 @@
     vod: (slug, id) => `
       <div class="flex w-full shrink-0 flex-col">
         <div id="injected-channel-player">
-          <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-vod="${id}" playsinline></video></div></div>
+          <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-vod="${id}" src="/__clip.webm" autoplay playsinline></video></div></div>
         </div>
       </div>
       <a data-testid="channel-username" href="/${slug}" data-route>${slug}</a>`,
@@ -91,6 +95,27 @@
     render();
   });
   addEventListener('popstate', render);
+  // kick's breakpoint reload: a new wrapper around the same <video>, then the stream loads again from 0
+  let wide = innerWidth >= 1024;
+  window.__reloads = 0;
+  addEventListener('resize', () => {
+    if ((innerWidth >= 1024) === wide) return;
+    wide = innerWidth >= 1024;
+    const wrap = document.getElementById('injected-channel-player');
+    const video = document.getElementById('video-player');
+    if (!wrap || !video) return;
+    const fresh = wrap.cloneNode(false);
+    fresh.append(...wrap.childNodes);
+    wrap.replaceWith(fresh);
+    const src = video.getAttribute('src');
+    video.removeAttribute('src');
+    video.load();
+    video.src = src;
+    video.play().catch(() => {});
+    // kick's player calls play() again a few seconds later
+    setTimeout(() => video.play().catch(() => {}), 4000);
+    window.__reloads++;
+  });
   window.__go = (path) => { history.pushState({}, '', path); render(); };
   if (new URLSearchParams(location.search).has('light')) document.documentElement.classList.add('light');
   render();

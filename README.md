@@ -1,6 +1,8 @@
 # kicktweaks
 
 [![tests](https://github.com/13c37/kicktweaks/actions/workflows/tests.yml/badge.svg)](https://github.com/13c37/kicktweaks/actions/workflows/tests.yml)
+[![greasy fork version](https://img.shields.io/greasyfork/v/610401?label=greasy%20fork)](https://greasyfork.org/en/scripts/610401-kicktweaks)
+[![greasy fork installs](https://img.shields.io/greasyfork/dt/610401?label=installs)](https://greasyfork.org/en/scripts/610401-kicktweaks)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 a userscript that makes kick.com's player smoother: no more vods restarting from the beginning when you resize or snap the window. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
@@ -19,7 +21,7 @@ what's planned next and in which order: [docs/state.md](docs/state.md).
 
 1. install a userscript manager: [violentmonkey](https://violentmonkey.github.io/), [tampermonkey](https://www.tampermonkey.net/) or [scriptcat](https://docs.scriptcat.org/en/).
 2. chrome / edge only: open `chrome://extensions` (or `edge://extensions`), open your manager's **details** and enable **allow user scripts** (on older versions: turn on **developer mode** instead). without this, manifest v3 browsers don't run userscripts.
-3. install [`kicktweaks.user.js`](https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js), then reload kick.com. also as a github release, and on greasy fork once listed.
+3. install the script from **[greasy fork](https://greasyfork.org/en/scripts/610401-kicktweaks)** or from the [latest github release](https://github.com/13c37/kicktweaks/releases/latest/download/kicktweaks.user.js), then reload kick.com.
 
 updates arrive automatically through your userscript manager.
 

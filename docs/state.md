@@ -6,7 +6,7 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 
 - phase 0 done (0.0.1, unreleased): core ported from xtweaks with `SEL`, `page()`, `onRoute`, `observe`; fixture `tests/fixtures/kick.html`; core suite (45 checks); live canary green on home, a live channel and a vod (2026-12-11, no bot check from kick for headless chromium); readme, contributing, issue templates, tests / release / canary workflows.
 - phase 1 done (0.1.0): module `player` (vod position kept over kick's 1024 px reload, quality remembered across tabs, optional scroll volume); player suite (22 checks); checked on real kick.com (vod resizes both ways, paused + theatre, vod → vod navigation). volume memory, unmute and keys dropped, kick has them; automatic theatre deferred (see decisions.md).
-- next: phase 2, chat.
+- next: phase 2, vod resume. the rest of the old roadmap is dropped (decisions.md).
 - open: greasy fork listing and webhook (maintainer); real-browser check of 0.1.0 next to 7tv and kick-enhancer (maintainer's browser).
 
 ## plan
@@ -33,28 +33,15 @@ module `player`:
 - **automatic theater mode** (off by default).
 - **keyboard**: `←` / `→` ±5 s on vods and the live dvr, `t` theater, `f` fullscreen if kick doesn't already bind them.
 
-### phase 2: chat (0.2.0)
+### phase 2: vod resume (0.2.0)
 
-module `chat`:
-- pause on hover (stop autoscroll while the mouse is over chat, with a "paused" marker; kick's `hoverSmoothMode` setting is the reference).
-- chat width: drag handle, saved per browser.
-- chat on the left.
-- keyword and mention highlights, optional hide by keyword or user (client-side only).
-- fullscreen chat overlay (transparent column over the video in fullscreen).
+module `vod` (or a switch in `player`, whichever fits kick's markup better):
+- resume a vod where you stopped, after closing the tab or coming back days later; positions saved per vod, oldest dropped past a limit.
+- no seek near the start (< 30 s) or the end (< 60 s left); a `?t=` in the url wins.
 
-### phase 3: clean ui (0.3.0)
+### dropped (2026-12-11)
 
-module `clean`, every item its own switch:
-- hide gambling categories and streams (slots & casino, …) in sidebar, browse and front page.
-- hide recommended / similar channels in the sidebar.
-- no autoplay on the front page.
-- hide clutter: drops / kicks prompts, claim reward popups.
-- only what kick-enhancer is not doing better: compare with it before building each item and skip duplicates.
-
-### phase 4: live and vod extras (0.4.0)
-
-module `live`: latency display next to the viewer count, catch-up button, optional auto catch-up (speed 1.1× until within n seconds).
-module `vod`: resume vods where you stopped, mark watched vods in the videos tab.
+chat tweaks, page cleanup, live latency / catch-up and watched-vod marks: out of scope, see decisions.md.
 
 ### after each phase
 

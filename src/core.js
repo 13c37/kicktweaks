@@ -286,9 +286,9 @@ const CORE_CSS = `
     background: #fff; transition: transform .2s; }
   .kt-switch:checked { background: var(--accent); }
   .kt-switch:checked::before { transform: translateX(20px); }
-  .kt-panel button, .kt-link { border: 0; background: none; cursor: pointer; tekt-decoration: none; }
+  .kt-panel button, .kt-link { border: 0; background: none; cursor: pointer; text-decoration: none; }
   .kt-link { color: var(--muted) !important; font-size: 14px; }
-  .kt-link:hover { tekt-decoration: underline; }
+  .kt-link:hover { text-decoration: underline; }
   .kt-panel footer a { margin-right: auto; }
   .kt-x { margin-left: auto; font-size: 26px !important; line-height: 1 !important; padding: 0 4px; }
   .kt-primary, .kt-secondary { padding: 8px 20px; border-radius: 9999px; font-weight: 700 !important; }

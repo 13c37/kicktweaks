@@ -3,7 +3,7 @@
 [![tests](https://github.com/13c37/kicktweaks/actions/workflows/tests.yml/badge.svg)](https://github.com/13c37/kicktweaks/actions/workflows/tests.yml)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-small tweaks for kick.com in one userscript, each with its own switch in one settings panel: player, chat and a cleaner page. built to work next to 7tv, nipahtv and kick enhancer, not to replace them.
+a userscript that makes kick.com's player smoother: no more vods restarting from the beginning when you resize or snap the window. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
 
 what's planned next and in which order: [docs/state.md](docs/state.md).
 
@@ -11,11 +11,9 @@ what's planned next and in which order: [docs/state.md](docs/state.md).
 |---|---|
 | **player** | keeps a vod's position (and pause) when kick reloads the player because the window crossed 1024 px wide; new tabs start with the quality you picked last; optional: scroll over the player to change the volume |
 
-| planned tweak | what it does |
+| planned | what it does |
 |---|---|
-| **chat** (0.2.0) | pause chat on hover, resizable width, chat on the left, keyword and mention highlights, chat over the fullscreen player |
-| **clean page** (0.3.0) | hide gambling, recommended and similar channels, no autoplay on the front page, hide clutter |
-| **live and vods** (0.4.0) | latency display and catch-up, resume vods where you left off, mark watched vods |
+| **vod resume** (0.2.0) | a vod continues where you stopped, also after closing the tab |
 
 ## install
 

@@ -4,8 +4,9 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 
 ## now
 
-- research done (existing projects, their issues, kick's page structure).
-- local repo with these docs; no code, nothing on github yet.
+- phase 0 done (0.0.1, unreleased): core ported from xtweaks with `SEL`, `page()`, `onRoute`, `observe`; fixture `tests/fixtures/kick.html`; core suite (45 checks); live canary green on home, a live channel and a vod (2026-12-11, no bot check from kick for headless chromium); readme, contributing, issue templates, tests / release / canary workflows.
+- next: phase 1, starting with reproducing the resize reset in the real browser.
+- open: greasy fork listing and webhook (maintainer, with 0.1.0).
 
 ## plan
 
@@ -17,14 +18,14 @@ every phase is one pr, ends with a version bump and a release (`release.yml`), a
 2. copy from xtweaks and rename `xt` → `kt`: `build.js`, `src/core.js` (+ `SEL` table, `onRoute`, `observe`), `src/main.js`, `src/header.js` (`@match https://kick.com/*`, `@run-at document-start`), `.github/workflows/tests.yml` and `release.yml`, `tests/requirements.txt`, `.gitignore`, `LICENSE`.
 3. `README.md` (install, usage, troubleshooting, changelog, credits, license), `CONTRIBUTING.md` (template + xtweaks' repo rules adapted), `GREASYFORK.md`.
 4. `.github/ISSUE_TEMPLATE/`: bug report (browser, userscript manager, script version, other kick extensions, url, what kick changed) and feature request.
-5. fixtures: `tests/fixtures/channel.html`, `home.html`, `vod.html`, modelled on kick's markup from `research.md` (ids, `data-testid`, `aria-label`), with a fake `<video-player>` that plays a local test clip and a stand-in for the ivs player api.
+5. fixture: `tests/fixtures/kick.html`, one small client-routed stand-in for home, channel and vod pages, modelled on kick's markup from `research.md` (ids, `data-testid`, `aria-label`). phase 1 adds a local test clip and a stand-in for the ivs player api.
 6. `tests/core/suite.py`: panel, switches, storage, theme, second copy, spa route changes, page errors.
 7. `tests/canary.py` + `.github/workflows/canary.yml` (weekly + manual): opens real kick.com pages (home, a live channel, a vod) in headless chromium, reports every `SEL` entry that matches nothing. if kick blocks headless runners, it runs locally only and the workflow is dropped (decide in this phase).
 
 ### phase 1: player (0.1.0, first release)
 
 module `player`:
-- **keep playback on resize** (the reported bug). first reproduce it in the real browser: resize across kick's `lg` breakpoint (1024 px), snap the window, toggle fullscreen and theater, on a live stream and a vod; record whether `<video-player>` / `<video>` are replaced or the ivs player reloads. then fix: if the node is remounted, save `currentTime`, quality, volume, muted and paused right before and restore them on the new player; if not, find what reloads it. a fixture check simulates the remount and fails without the fix.
+- **keep playback on resize** (the reported bug). first reproduce it in the real browser: resize across kick's `lg` breakpoint (1024 px), snap the window, toggle fullscreen and theater, on a live stream and a vod; record whether `#injected-channel-player` / `video#video-player` are replaced or the ivs player reloads. then fix: if the node is remounted, save `currentTime`, quality, volume, muted and paused right before and restore them on the new player; if not, find what reloads it. a fixture check simulates the remount and fails without the fix.
 - **remember quality**: pick the saved quality (or "highest") after load, ads and channel switches.
 - **remember volume and unmute**: restore volume, start unmuted (browsers allow it after the first interaction on kick).
 - **scroll to change volume** over the player (off by default).

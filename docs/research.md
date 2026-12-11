@@ -35,7 +35,7 @@ the gap: nobody ships **one maintained, tested, cross-browser userscript of smal
 ## kick.com page (probed 2026-12-11, channel page, desktop, logged in)
 
 - next.js app (`window.next`, no `__NEXT_DATA__`): client-side routing, so modules must follow url changes without a reload.
-- player: custom element `<video-player>` (amazon ivs web player, `localStorage` keys `amazon_ivs_*`, `kick:player_device_id:v1`) wrapping one `<video>`; preroll ads play `static.kick.com/ads/…mp4` in the same `<video>`.
+- player (checked live 2026-12-11, channel and vod pages alike): `div#injected-channel-player` › `div#injected-embedded-channel-player-video` › `div` › `video#video-player` (amazon ivs web player, `localStorage` keys `amazon_ivs_*`, `kick:player_device_id:v1`). channel pages also have a `<video-player>` custom element, but the `<video>` is not inside it: select `#video-player`, not `video-player video`. preroll ads play `static.kick.com/ads/…mp4` in the same `<video>`.
 - stable hooks: `#channel-chatroom`, `#chatroom-messages` (messages are `[data-index]`), `#channel-content`, `#sidebar-wrapper`, `#mini-player-dock`, many `data-testid` (`sidebar-following-channel-n`, `sidebar-recommended-channel-n`, `channel-videos-tab`, `chatroom-messages`, `category-<name>`, …) and `aria-label` buttons (`Collapse chat`, `Collapse sidebar`, `Show active chatters`, `Expand leaderboard`).
 - kick keeps chat settings in `localStorage['chatroom-user-preferences']` (font size, spacing, timestamps, leaderboard, banner): don't duplicate those settings.
 - class names are tailwind utility soup: never select by class; use ids, `data-testid`, `aria-label`, element names.

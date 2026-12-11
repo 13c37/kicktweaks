@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>kick fixture</title>
+<!--
+  a small stand-in for kick.com, served for every https://kick.com/… url in the tests. it copies what the script relies
+  on (ids, data-testid, aria-label, element names, client-side routing with history.pushState), not kick's looks.
+  modelled on kick.com in dec 2026 (see docs/research.md). when kick changes its markup, change this file first.
+  ?light renders kick's light theme (<html class="light">).
+-->
+<style>
+  body { margin: 0; background: #0b0e0f; color: #eff1f2; font: 14px Inter, sans-serif; }
+  html.light body { background: #fff; color: #0b0e0f; }
+  .under-header { display: flex; }
+  #sidebar-wrapper { width: 240px; }
+  main { flex: 1; display: flex; flex-direction: column; }
+  #injected-channel-player { aspect-ratio: 16 / 9; background: #000; }
+  #video-player { width: 100%; height: 100%; }
+  #channel-chatroom { width: 340px; display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+<div class="contents">
+  <nav><a href="/" data-route data-testid="sidebar-home">home</a> <button type="button" aria-label="Search">search</button></nav>
+  <div class="under-header">
+    <div id="sidebar-wrapper">
+      <button type="button" aria-label="Collapse sidebar">«</button>
+      <a href="/xqc" data-route data-testid="sidebar-following-channel-1">xqc</a>
+      <a href="/trainwreckstv" data-route data-testid="sidebar-following-channel-2">trainwreckstv</a>
+      <a href="/adinross" data-route data-testid="sidebar-recommended-channel-1">adinross</a>
+      <a href="/category/slots" data-route data-testid="sidebar-recommended-channel-2">slots streamer</a>
+    </div>
+    <main id="app"></main>
+  </div>
+</div>
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const pages = {
+    home: () => `
+      <section data-testid="home-featured">
+        <a href="/xqc" data-route data-testid="category-Just Chatting">just chatting</a>
+        <a href="/browse" data-route>browse</a>
+      </section>`,
+    channel: (slug) => `
+      <div id="channel-content">
+        <div class="flex w-full shrink-0 flex-col">
+          <div id="injected-channel-player">
+            <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-channel="${slug}" muted playsinline></video></div></div>
+          </div>
+        </div>
+        <div id="channel-masthead--${slug}">
+          <a data-testid="channel-username" href="/${slug}">${slug}</a>
+          <a data-testid="channel-videos-tab" href="/${slug}/videos" data-route>videos</a>
+          <a data-testid="vods-card" href="/${slug}/videos/abc-123" data-route>vod</a>
+        </div>
+      </div>
+      <aside id="channel-chatroom">
+        <button type="button" aria-label="Collapse chat">»</button>
+        <div id="chatroom-messages" data-testid="chatroom-messages">
+          <div data-index="0"><span data-testid="identity-badge-subscriber"></span><b>viewer1</b>: hello</div>
+          <div data-index="1"><b>viewer2</b>: hi</div>
+        </div>
+      </aside>`,
+    vod: (slug, id) => `
+      <div class="flex w-full shrink-0 flex-col">
+        <div id="injected-channel-player">
+          <div id="injected-embedded-channel-player-video"><div><video id="video-player" data-vod="${id}" playsinline></video></div></div>
+        </div>
+      </div>
+      <a data-testid="channel-username" href="/${slug}" data-route>${slug}</a>`,
+    other: () => `<section><h1>browse</h1></section>`,
+  };
+  function render() {
+    const parts = location.pathname.split('/').filter(Boolean);
+    const reserved = ['browse', 'category', 'following', 'search'];
+    app.innerHTML = !parts.length ? pages.home()
+      : reserved.includes(parts[0]) ? pages.other()
+      : parts.length === 1 ? pages.channel(parts[0])
+      : parts[1] === 'videos' && parts[2] ? pages.vod(parts[0], parts[2])
+      : pages.other();
+    window.__renders = (window.__renders || 0) + 1;
+  }
+  // client-side routing like next.js: links navigate with history.pushState, back/forward re-render
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-route]');
+    if (!a) return;
+    e.preventDefault();
+    history.pushState({}, '', a.getAttribute('href'));
+    render();
+  });
+  addEventListener('popstate', render);
+  window.__go = (path) => { history.pushState({}, '', path); render(); };
+  if (new URLSearchParams(location.search).has('light')) document.documentElement.classList.add('light');
+  render();
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

@@ -8,7 +8,8 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 - phase 1 done (0.1.0): module `player` (vod position kept over kick's 1024 px reload, quality remembered across tabs, optional scroll volume); player suite (22 checks); checked on real kick.com (vod resizes both ways, paused + theatre, vod → vod navigation). volume memory, unmute and keys dropped, kick has them; automatic theatre deferred (see decisions.md).
 - phase 2 done (0.2.0): vod resume as a switch in `player` (positions per vod in `player:positions`, the 200 newest kept); scroll volume moved onto kick's own slider (mute button + slider only, step 1 / 2 / 5 / 10 %); player suite (40 checks); checked on real kick.com (resume in a new tab, `?t=` wins, scroll at 1 % and 5 % keeps kick's slider and `volume` cookie in step, nothing over the video). the ad path is covered by the fixture only, no ad played in the live runs.
 - next: nothing planned; the scope is the player (decisions.md). ideas go to issues.
-- open: greasy fork listing and webhook (maintainer); real-browser check of 0.1.0 next to 7tv and kick-enhancer (maintainer's browser).
+- greasy fork: listed as script 610401 (2026-12-11), code and additional info synced from `main`.
+- open: greasy fork push webhook (maintainer); real-browser check of 0.1.0 next to 7tv and kick-enhancer (maintainer's browser).
 
 ## plan
 
@@ -62,5 +63,5 @@ chat tweaks, page cleanup, live latency / catch-up and watched-vod marks: out of
 ## needs the maintainer
 
 - ok to create the public repo and push the first commit to `main` (phase 0).
-- greasy fork: create the listing (sync url `https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js`, additional info from `GREASYFORK.md`) and the push webhook; needs the account.
+- greasy fork: the push webhook on this repo (the listing exists); needs the account's webhook secret.
 - real-browser checks before releases.

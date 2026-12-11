@@ -23,8 +23,8 @@ the gap: nobody ships **one maintained, tested, cross-browser userscript of smal
 
 ## reported problems (kick itself)
 
-- **changing the window size resets the stream / vod** (google ai overview, unverified source): a viewport resize, fullscreen toggle or window snap can remount the player and lose position, quality and volume. **not reproduced yet** (see state.md, phase 1).
-- quality falls back to auto / low after reloads and channel switches (kick-quality-saver, kicklab, cx enhancer all fix it).
+- **changing the window size resets the stream / vod**: reproduced 2026-12-11, see "player behaviour" below. only crossing 1024 px reloads; fullscreen and theatre don't. fixed by the player module (0.1.0).
+- quality falls back to auto in every new tab (kick-quality-saver, kicklab, cx enhancer all fix it). kick keeps it per tab, see below.
 - player starts muted (cx enhancer auto unmute).
 - live latency drifts; no catch-up (3 scripts).
 - vods don't remember the position (kick-vod-resume).
@@ -37,5 +37,11 @@ the gap: nobody ships **one maintained, tested, cross-browser userscript of smal
 - next.js app (`window.next`, no `__NEXT_DATA__`): client-side routing, so modules must follow url changes without a reload.
 - player (checked live 2026-12-11, channel and vod pages alike): `div#injected-channel-player` › `div#injected-embedded-channel-player-video` › `div` › `video#video-player` (amazon ivs web player, `localStorage` keys `amazon_ivs_*`, `kick:player_device_id:v1`). channel pages also have a `<video-player>` custom element, but the `<video>` is not inside it: select `#video-player`, not `video-player video`. preroll ads play `static.kick.com/ads/…mp4` in the same `<video>`.
 - stable hooks: `#channel-chatroom`, `#chatroom-messages` (messages are `[data-index]`), `#channel-content`, `#sidebar-wrapper`, `#mini-player-dock`, many `data-testid` (`sidebar-following-channel-n`, `sidebar-recommended-channel-n`, `channel-videos-tab`, `chatroom-messages`, `category-<name>`, …) and `aria-label` buttons (`Collapse chat`, `Collapse sidebar`, `Show active chatters`, `Expand leaderboard`).
+- player behaviour (checked live 2026-12-11 with playwright, live channel and vod):
+  - crossing the 1024 px breakpoint (either way) makes kick reload the stream: `abort`, `emptied`, `loadstart` on the same `video#video-player` node, while `#injected-channel-player` is replaced. a vod restarts at 0 and plays even if it was paused, and kick calls `play()` again a few seconds later; a live stream briefly drops to a low quality. resizes that stay on one side, fullscreen and theatre mode reload nothing.
+  - quality lives in `sessionStorage['stream_quality']` (per tab): `"0"` = auto, otherwise the height (`"720"`, `"480"`, `"160"`). a value set before kick's player boots is used.
+  - volume is kept by kick in the cookie `volume` (mute shows as 0), muted tiles in `tile_player_muted`.
+  - controls appear on hover inside `#injected-channel-player`: `button[aria-label="Pause (space)"]`, `button[aria-label="Mute (m)"]`, `span[role=slider][aria-label=Volume]`, `[data-testid=video-player-pip]`, `video-player-clip`, `video-player-theatre-mode` (theatre hides `#sidebar-wrapper`, not kept across reloads), `video-player-fullscreen`, `button[aria-label=Quality]` (radix menu of `menuitemradio`: auto, 1080p60 needs login, 720p60, 480p, 360p, 160p), seek slider `Current video time`.
+  - native keys: space, `m`, `t`, `f`, `←` (−10 s), `→` (+30 s).
 - kick keeps chat settings in `localStorage['chatroom-user-preferences']` (font size, spacing, timestamps, leaderboard, banner): don't duplicate those settings.
 - class names are tailwind utility soup: never select by class; use ids, `data-testid`, `aria-label`, element names.

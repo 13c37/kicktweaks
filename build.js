@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // builds kicktweaks.user.js by plain concatenation: header, then core, modules and start inside one function.
 // no dependencies. `node build.js --check` fails if the committed kicktweaks.user.js is not what the sources build.
-// `node build.js --test` also writes tests/.build/kicktweaks.test.user.js with the test module (tests/core/module.js)
-// added, so the core suite can check the settings panel before any real tweak exists.
+// `node build.js --test` also writes tests/.build/kicktweaks.test.user.js: the core with the test modules
+// (tests/core/module.js) in place of the real ones, so the core checks don't change when a tweak is added.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -12,12 +12,12 @@ const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'kicktweaks.user.js');
 const TEST_OUT = path.join(ROOT, 'tests', '.build', 'kicktweaks.test.user.js');
 // order of the settings panel
-const MODULES = [];
+const MODULES = ['player'];
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const indent = (text) => text.replace(/^(?=.)/gm, '  ');
-const build = (extra = []) => {
-  const files = ['src/core.js', ...MODULES.map((m) => `src/modules/${m}.js`), ...extra, 'src/main.js'];
+const build = (modules = MODULES.map((m) => `src/modules/${m}.js`)) => {
+  const files = ['src/core.js', ...modules, 'src/main.js'];
   const parts = files.map(read).map(indent);
   return `${read('src/header.js')}\n\n// built from src/ by build.js, edit the sources there\n\n(() => {\n  'use strict';\n\n${parts.join('\n\n')}\n})();\n`;
 };

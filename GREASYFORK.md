@@ -1,9 +1,8 @@
 **small kick.com tweaks in one script, each with its own switch**: player, chat and a cleaner page. one settings panel for all of them. works next to 7tv, nipahtv and kick enhancer.
 
 ### what you get
-- **player**: keeps playback when you resize the window or toggle fullscreen, remembers quality and volume, unmutes on start, keyboard seek
-- **chat**: pause on hover, resizable width, chat on the left, keyword and mention highlights
-- **clean page**: hide gambling, recommended channels and clutter
+- **player**: a vod keeps its position when kick reloads the player after a window resize; new tabs start with your last quality; optional scroll-to-change volume
+- coming next: **chat** (pause on hover, width, chat on the left, highlights) and a **cleaner page** (hide gambling, recommended channels and clutter)
 - **one switch per tweak**: turn off what you don't need
 
 ### usage

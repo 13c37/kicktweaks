@@ -71,6 +71,9 @@ const SEL = {
   sidebarFollowing: { css: '[data-testid^="sidebar-following-channel-"]', on: [] },
   sidebarRecommended: { css: '[data-testid^="sidebar-recommended-channel-"]', on: ['home', 'channel'] },
   collapseChat: { css: 'button[aria-label="Collapse chat"]', on: ['channel'] },
+  // the player's controls only render while the mouse is over the player, so no page has them on load
+  muteButton: { css: '#injected-channel-player button[aria-label^="Mute"], #injected-channel-player button[aria-label^="Unmute"]', on: [] },
+  volumeSlider: { css: '#injected-channel-player [role="slider"][aria-label="Volume"]', on: [] },
 };
 const $ = (key, root = document) => root.querySelector(SEL[key].css);
 const $$ = (key, root = document) => [...root.querySelectorAll(SEL[key].css)];

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         kicktweaks
 // @namespace    https://github.com/13c37/kicktweaks
-// @version      0.1.0
+// @version      0.2.0
 // @description  Small tweaks for kick.com in one script, each with its own switch: player, chat and a cleaner page. Works next to 7TV, NipahTV and Kick Enhancer.
 // @author       13c37
 // @license      MIT

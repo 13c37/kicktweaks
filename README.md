@@ -11,11 +11,7 @@ what's planned next and in which order: [docs/state.md](docs/state.md).
 
 | tweak | what it does |
 |---|---|
-| **player** | keeps a vod's position (and pause) when kick reloads the player because the window crossed 1024 px wide; new tabs start with the quality you picked last; optional: scroll over the player to change the volume |
-
-| planned | what it does |
-|---|---|
-| **vod resume** (0.2.0) | a vod continues where you stopped, also after closing the tab |
+| **player** | keeps a vod's position (and pause) when kick reloads the player because the window crossed 1024 px wide; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; optional: scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
 
 ## install
 
@@ -37,6 +33,12 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 - **debug**: open devtools (`f12`) → console and filter for `[kicktweaks]`.
 
 ## changelog
+
+### 0.2.0
+
+- player: vods continue where you stopped, also after closing the tab or days later (the last 200 vods; not in the first 30 s or the last minute; a link with `?t=` wins; ads are skipped)
+- player: scroll volume now moves kick's own volume slider, so the slider and the volume kick remembers stay in step; it works over the mute button and the slider only, not the whole player, with a step of 1, 2, 5 or 10 % (5 % by default)
+- settings: links in the panel are underlined on hover only, as intended (a css typo underlined them always)
 
 ### 0.1.0
 

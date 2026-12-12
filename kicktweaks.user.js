@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         kicktweaks
 // @namespace    https://github.com/13c37/kicktweaks
-// @version      0.3.0
+// @version      0.3.1
 // @description  Small tweaks for kick.com in one script, each with its own switch: player, chat and a cleaner page. Works next to 7TV, NipahTV and Kick Enhancer.
 // @author       13c37
 // @license      MIT
@@ -263,11 +263,11 @@
         h('header', {},
           h('h2', { textContent: 'kicktweaks' }),
           h('span', { textContent: `v${GM_info.script.version}` }),
+          h('span', { className: 'kt-by' }, 'by ', h('a', { href: 'https://github.com/13c37/kicktweaks', target: '_blank', rel: 'noopener', textContent: '13c37', title: 'kicktweaks on github' })),
           button('×', 'kt-x', close)),
         h('main', {}, ...(MODULES.length ? MODULES.map(section) : [h('p', { className: 'kt-empty', textContent: 'no tweaks yet' })])),
         h('footer', {},
-          button('reset to defaults', 'kt-link', () => fill((mod) => mod.defaults, () => true)),
-          h('a', { href: 'https://github.com/13c37/kicktweaks', target: '_blank', rel: 'noopener', textContent: 'github', className: 'kt-link' }),
+          button('reset to defaults', 'kt-link kt-reset', () => fill((mod) => mod.defaults, () => true)),
           button('save', 'kt-primary', save),
           button('close', 'kt-secondary', close))));
     // follow kick's theme while the panel is open: kick switches the class on <html>
@@ -323,7 +323,9 @@
     .kt-panel button, .kt-link { border: 0; background: none; cursor: pointer; text-decoration: none; }
     .kt-link { color: var(--muted) !important; font-size: 14px; }
     .kt-link:hover { text-decoration: underline; }
-    .kt-panel footer a { margin-right: auto; }
+    .kt-panel footer .kt-reset { margin-right: auto; color: #f4212e !important; }
+    .kt-panel .kt-by a { color: var(--accent); font-weight: 700; text-decoration: none; }
+    .kt-panel .kt-by a:hover { text-decoration: underline; }
     .kt-x { margin-left: auto; font-size: 26px !important; line-height: 1 !important; padding: 0 4px; }
     .kt-primary, .kt-secondary { padding: 8px 20px; border-radius: 9999px; font-weight: 700 !important; }
     .kt-primary { background: var(--accent) !important; color: #000 !important; }

@@ -3,7 +3,8 @@
 Opens the real kick.com home page, a live channel and one of its vods in headless Chromium with the test build
 (`node build.js --test`) and checks every SEL entry in src/core.js on the pages its `on` list names. Then the channel
 again with the release build, narrowed from 1600 to 960px: kick's desktop layout must stay (its 64rem breakpoint in js,
-css and its breakPoints object; see docs/research.md). Read-only: no login, no chat, nothing sent. Run by
+css and its breakPoints object; see docs/research.md), and the sidebar closed by hand at 1600px must still be closed
+after going to 960px and back. Read-only: no login, no chat, nothing sent. Run by
 .github/workflows/canary.yml once a week and by hand before a release.
 
     node build.js --test
@@ -61,6 +62,8 @@ async def check_layout(b, channel):
     await pg.goto(channel, wait_until='domcontentloaded')
     await settle(pg, 'video-player video')
     await pg.wait_for_timeout(3000)
+    # the sidebar module: closed by hand at 1600px, it stays closed after kick's resets at 1280px and back
+    await pg.click('button[aria-label="Collapse sidebar"]')
     await pg.evaluate('''() => { window.__events = []; window.__wrap = document.getElementById('injected-channel-player');
       const v = document.querySelector('video#video-player');
       ['abort', 'emptied'].forEach((e) => v?.addEventListener(e, () => window.__events.push(e))); }''')
@@ -71,10 +74,14 @@ async def check_layout(b, channel):
       css: (document.getElementById('kt-player-layout')?.textContent || '').includes('40rem'),
       reload: window.__events.length > 0 || window.__wrap !== document.getElementById('injected-channel-player'),
       input: Math.round(document.querySelector('#channel-chatroom [contenteditable]')?.getBoundingClientRect().width ?? -1) })''')
+    await pg.set_viewport_size({'width': 1600, 'height': 900})
+    await pg.wait_for_timeout(1500)
+    r['sidebar'] = await pg.evaluate("() => Math.round(document.getElementById('sidebar-wrapper')?.getBoundingClientRect().width ?? -1)")
     await ctx.close()
     # the chat input is 22px when kick's breakPoints object kept 1024; missing chat (it failed to connect) is not checked
-    bad = not r['queries'] or not r['css'] or r['reload'] or 0 <= r['input'] < 100
-    print(('FAIL ' if bad else 'PASS ') + f'desktop layout at 960px {channel}', r)
+    # sidebar: 56px collapsed, 256px open
+    bad = not r['queries'] or not r['css'] or r['reload'] or 0 <= r['input'] < 100 or not 0 < r['sidebar'] < 100
+    print(('FAIL ' if bad else 'PASS ') + f'desktop layout at 960px, sidebar kept closed {channel}', r)
     return bad
 
 async def main():

@@ -140,6 +140,67 @@ function observe(fn) {
   fn();
 }
 
+// kick's bundles are turbopack chunks: they push [script, id, factory, id, factory, …] onto globalThis.TURBOPACK, an
+// array until kick's runtime replaces it with { push } and runs what was queued. a factory exports through
+// ctx.s([name, 0, value, …]) or ([name, getter, setter?, …]). onExports(fn) calls fn(exp) for every export list before
+// kick reads it: exp.has(name), exp.get(name) and exp.wrap(name, (value) => replacement). needs document-start.
+const exportListeners = [];
+function exportsOf(list) {
+  const at = (name) => {
+    for (let i = 0; i < list.length;) {
+      if (list[i] === name) return i;
+      i += list[i + 1] === 0 ? 3 : typeof list[i + 2] === 'function' ? 3 : 2;
+    }
+    return -1;
+  };
+  return {
+    has: (name) => at(name) >= 0,
+    get(name) {
+      const i = at(name);
+      if (i < 0) return undefined;
+      return list[i + 1] === 0 ? list[i + 2] : typeof list[i + 1] === 'function' ? list[i + 1]() : undefined;
+    },
+    wrap(name, fn) {
+      const i = at(name);
+      if (i < 0) return;
+      if (list[i + 1] === 0) list[i + 2] = fn(list[i + 2]);
+      else if (typeof list[i + 1] === 'function') { const get = list[i + 1]; list[i + 1] = () => fn(get()); }
+    },
+  };
+}
+function onExports(fn) {
+  exportListeners.push(fn);
+  if (exportListeners.length > 1) return;
+  const exports = (list) => {
+    if (!Array.isArray(list)) return;
+    const exp = exportsOf(list);
+    for (const listener of exportListeners) {
+      try { listener(exp); } catch (err) { console.error(LOG, err); }
+    }
+  };
+  const wrap = (factory) => function (ctx) {
+    if (ctx && typeof ctx.s === 'function' && !Object.hasOwn(ctx, 's')) {
+      const s = ctx.s;
+      ctx.s = function (list) { exports(list); return s.apply(this, arguments); };
+    }
+    return factory.apply(this, arguments);
+  };
+  const patch = (chunk) => {
+    if (Array.isArray(chunk)) for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
+    return chunk;
+  };
+  const hook = (target) => {
+    if (!target || typeof target.push !== 'function' || target.__kt) return target;
+    const push = target.push;
+    Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map(patch)); } });
+    Object.defineProperty(target, '__kt', { value: true });
+    if (Array.isArray(target)) target.forEach(patch);
+    return target;
+  };
+  let current = hook(unsafeWindow.TURBOPACK);
+  Object.defineProperty(unsafeWindow, 'TURBOPACK', { configurable: true, get: () => current, set: (v) => { current = hook(v); } });
+}
+
 function startModules() {
   for (const mod of MODULES) {
     store[mod.id] = { ...mod.defaults, ...GM_getValue(mod.id, {}) };

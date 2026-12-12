@@ -12,6 +12,9 @@
   reload: when matchMedia('(min-width: 64rem)') changes (1024px), the wrapper is rendered anew and the stream reloads
   from 0. the same breakpoint is in tests/fixtures/kick.css (served from assets.kick.com by the suites), and in a tiny
   copy of kick's turbopack bundles: a chunk before the runtime and one after it export `breakPoints` objects.
+  the sidebar copies kick's sidebar store (a turbopack module exporting useStore and useSidebarContext) and its reset:
+  on load and whenever the breakpoint name changes (from `breakPoints`), updateSidebar(open from 1280px, else closed,
+  false); the « / » button calls toggleSidebar. #sidebar-wrapper[data-state] shows the state (the width stays).
   kick keeps the picked quality in sessionStorage `stream_quality`; __bootQuality is what it found at start.
   the volume control copies kick's radix slider: a pointer press on the track sets the volume, slider and `volume` cookie
   together; setting video.volume directly leaves the slider and the cookie behind, like on kick. muted shows as 0.
@@ -49,6 +52,18 @@
     const points = { mobile: 640, tablet: 768, desktop: 1024, desktopLarge: 1280 };
     e.s(['breakPoints', 0, points]);
     window.__lateBreakPoints = points;
+  }]);
+  globalThis.TURBOPACK.push(['sidebar.js', 3, (e) => {
+    // kick: a zustand store behind a context provider; here one plain store, useStore(selector) reads it
+    const listeners = new Set();
+    const set = (part) => { Object.assign(state, part); listeners.forEach((fn) => fn()); };
+    const state = {
+      state: 'open',
+      updateSidebar: (value, animate) => set({ state: value, shouldAnimate: animate }),
+      toggleSidebar: () => set({ state: state.state === 'open' ? 'closed' : 'open', shouldAnimate: true }),
+    };
+    e.s(['useSidebarContext', 0, () => ({ isSidebarOpen: state.state === 'open' }), 'useStore', 0, (selector) => selector(state)]);
+    window.__sidebar = { exports: e.exports, listeners };
   }]);
 </script>
 </head>
@@ -179,6 +194,30 @@ window.__bootQuality = sessionStorage.getItem('stream_quality');
     setTimeout(() => video.play().catch(() => {}), 4000);
     window.__reloads++;
   });
+  // kick's sidebar: reset to the breakpoint's default on load and on every breakpoint change, toggled by its button
+  {
+    const { exports, listeners } = window.__sidebar;
+    const useStore = exports[exports.indexOf('useStore') + 2];
+    const points = window.__lateBreakPoints;
+    const DEFAULT = { desktopLarge: 'open', desktop: 'closed', tablet: 'closed', mobile: 'closed' };
+    const name = () => innerWidth >= points.desktopLarge ? 'desktopLarge' : innerWidth >= points.desktop ? 'desktop'
+      : innerWidth >= points.tablet ? 'tablet' : 'mobile';
+    const sidebar = document.getElementById('sidebar-wrapper');
+    const button = sidebar.querySelector('button');
+    const paint = () => {
+      const open = useStore((s) => s.state) === 'open';
+      sidebar.dataset.state = open ? 'open' : 'closed';
+      button.setAttribute('aria-label', open ? 'Collapse sidebar' : 'Expand sidebar');
+      button.textContent = open ? '«' : '»';
+    };
+    listeners.add(paint);
+    button.addEventListener('click', () => useStore((s) => s.toggleSidebar)());
+    let last;
+    const reset = () => { if (name() !== last) useStore((s) => s.updateSidebar)(DEFAULT[(last = name())], false); };
+    addEventListener('resize', reset);
+    reset();
+    paint();
+  }
   window.__go = (path) => { history.pushState({}, '', path); render(); };
   if (new URLSearchParams(location.search).has('light')) document.documentElement.classList.add('light');
   render();

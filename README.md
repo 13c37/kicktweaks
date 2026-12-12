@@ -5,13 +5,13 @@
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610401?label=installs)](https://greasyfork.org/en/scripts/610401-kicktweaks)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-a userscript that makes kick.com's player smoother: no more vods restarting from the beginning when you resize or snap the window. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
+a userscript that makes kick.com's player smoother: no more streams reloading and vods restarting when you resize or snap the window, and the full desktop player in half-screen windows. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
 
 what's planned next and in which order: [docs/state.md](docs/state.md).
 
 | tweak | what it does |
 |---|---|
-| **player** | keeps a vod's position (and pause) when kick reloads the player because the window crossed 1024 px wide; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; optional: scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
+| **player** | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; optional: scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
 
 ## install
 
@@ -33,6 +33,11 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 - **debug**: open devtools (`f12`) → console and filter for `[kicktweaks]`.
 
 ## changelog
+
+### 0.3.0
+
+- player: kick's desktop layout stays down to 640 px wide (kick switches to its phone layout below 1024 px). snapping or resizing the window no longer reloads the stream, and a half-screen window keeps all player buttons (clip, theatre, quality, …); a narrow player gets smaller buttons. switch: **keep the desktop layout in small windows**
+- the script now asks to connect to `assets.kick.com`: it reads kick's stylesheets there for the layout switch (nothing is sent)
 
 ### 0.2.0
 

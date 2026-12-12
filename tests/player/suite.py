@@ -1,7 +1,9 @@
-"""Player checks for kicktweaks: position kept across kick's breakpoint reload, quality in new tabs, scroll volume.
+"""Player checks for kicktweaks: desktop layout in small windows, position kept across kick's breakpoint reload, quality
+in new tabs, scroll volume.
 
 Runs the release build in headless Chromium on tests/fixtures/kick.html, which plays tests/fixtures/clip.webm and copies
-kick's reload when the window crosses 1024px. The GM_* stand-ins are the core suite's; no kick traffic.
+kick's reload at its 64rem breakpoint (1024px, or 640px with the desktop layout kept), with tests/fixtures/kick.css as
+kick's stylesheet. The GM_* stand-ins are the core suite's; no kick traffic.
 
     node build.js
     python tests/player/suite.py                     # tests kicktweaks.user.js
@@ -15,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'kicktweaks.user.js'
 FIXTURE = (ROOT / 'tests' / 'fixtures' / 'kick.html').read_text(encoding='utf-8')
 CLIP = (ROOT / 'tests' / 'fixtures' / 'clip.webm').read_bytes()
+CSS = (ROOT / 'tests' / 'fixtures' / 'kick.css').read_text(encoding='utf-8')
 SHIMS = (ROOT / 'tests' / 'core' / 'suite.py').read_text(encoding='utf-8').split('SHIMS = r"""', 1)[1].split('"""', 1)[0]
 VOD = '/xqc/videos/abc-123'
 R = []
@@ -35,6 +38,7 @@ async def setup(p, gm=None, width=1100):
         await r.fulfill(status=206, body=CLIP[start:end + 1], headers={'content-type': 'video/webm', 'accept-ranges': 'bytes',
                         'content-range': f'bytes {start}-{end}/{len(CLIP)}'})
     await ctx.route('https://kick.com/**', kick)
+    await ctx.route('https://assets.kick.com/**', lambda r: r.fulfill(body=CSS, content_type='text/css', headers={'access-control-allow-origin': '*'}))
     # stored settings, as the userscript manager would have them; only where nothing is stored yet
     seed = json.dumps({k: json.dumps(v) for k, v in (gm or {}).items()})
     await ctx.add_init_script(f"for (const [k, v] of Object.entries({seed})) if (localStorage.getItem('gm:' + k) === null) localStorage.setItem('gm:' + k, v);")
@@ -79,13 +83,52 @@ async def wheel(pg, selector, dy):
     await pg.mouse.wheel(0, dy)
     await pg.wait_for_timeout(300)
 
+async def layout(pg): return await ev(pg, """() => ({ reloads: window.__reloads, chat: getComputedStyle(document.getElementById('channel-chatroom')).display,
+    points: [window.__breakPoints.desktop, window.__lateBreakPoints.desktop], requests: window.__gmRequests.length,
+    last: document.head.lastElementChild.id, narrow: document.getElementById('injected-channel-player').getAttribute('data-kt-player-narrow'),
+    player: Math.round(document.getElementById('injected-channel-player').getBoundingClientRect().width) })""")
+def compact(s): return s['narrow'] == (None if s['player'] >= 560 else 'tiny' if s['player'] < 340 else 'narrow')
+
 async def main():
     async with async_playwright() as p:
+        # ── desktop layout in small windows ────────────────────────────────────
+        b, ctx, st = await setup(p, width=1600)
+        pg = await open_page(ctx, st, '/xqc')
+        await pg.wait_for_function("() => document.getElementById('kt-player-layout')?.textContent")
+        s = await layout(pg)
+        check('desktop layout: kick\'s breakPoints lowered, before and after its runtime', s['points'] == [640, 640], s)
+        check('desktop layout: the copy of kick\'s css is the last stylesheet', s['last'] == 'kt-player-layout' and s['requests'] == 1, s)
+        css = await ev(pg, "() => document.getElementById('kt-player-layout').textContent")
+        check('desktop layout: only 64rem @media, moved to 40rem inside its @layer',
+              css.startswith('@layer utilities{') and css.count('@media') == 2 and '64rem' not in css and '@container' not in css, css)
+        await pg.set_viewport_size({'width': 700, 'height': 800})
+        await pg.wait_for_timeout(1200)
+        s = await layout(pg)
+        check('desktop layout: no reload below 1024px, desktop css applies', s['reloads'] == 0 and s['chat'] == 'flex', s)
+        check('desktop layout: a narrow player gets the compact controls', s['narrow'] == 'narrow' and compact(s), s)
+        await resize(pg, 600)
+        s = await layout(pg)
+        check('desktop layout: kick\'s phone layout below 640px', s['reloads'] == 1 and s['chat'] == 'none', s)
+        check('desktop layout: compact controls follow the new player', compact(s), s)
+        tab = await open_page(ctx, st, '/xqc')
+        await pg.wait_for_timeout(500)
+        check('desktop layout: the css copy comes from the cache in the next tab', (await layout(tab))['requests'] == 0)
+        check('no page errors (desktop layout)', not st['errs'], st['errs'])
+        await b.close()
+
+        b, ctx, st = await setup(p, gm={'player': {'desktopLayout': False}}, width=1600)
+        pg = await open_page(ctx, st, '/xqc')
+        await resize(pg, 900)
+        s = await layout(pg)
+        check('desktop layout switched off: kick reloads below 1024px', s['reloads'] == 1 and s['chat'] == 'none' and s['points'] == [1024, 1024]
+              and s['requests'] == 0 and s['narrow'] is None, s)
+        await b.close()
+
         # ── the bug: without kicktweaks, kick's reload starts the vod over ─────
         b, ctx, st = await setup(p, gm={'modules': {'player': False}})
         pg = await open_page(ctx, st)
         await seek(pg, 30)
-        await resize(pg, 1000)
+        await resize(pg, 600)
         s = await state(pg)
         check('fixture: the breakpoint reload starts the vod over without the tweak', s['t'] < 10, s)
         await b.close()
@@ -94,7 +137,7 @@ async def main():
         b, ctx, st = await setup(p)
         pg = await open_page(ctx, st)
         await seek(pg, 30)
-        await resize(pg, 1000)
+        await resize(pg, 600)
         s = await state(pg)
         check('vod: position kept when the window gets narrow', 29 <= s['t'] <= 34 and not s['paused'], s)
         await resize(pg, 1100)
@@ -102,7 +145,7 @@ async def main():
         check('vod: position kept when the window gets wide again', 29 <= s['t'] <= 36 and not s['paused'], s)
         await ev(pg, "() => document.querySelector('video#video-player').pause()")
         await seek(pg, 45)
-        await resize(pg, 1000)
+        await resize(pg, 600)
         await pg.wait_for_timeout(4500)
         s = await state(pg)
         check('vod: a paused vod stays paused where it was', 44 <= s['t'] <= 46 and s['paused'], s)
@@ -121,7 +164,7 @@ async def main():
         b, ctx, st = await setup(p, gm={'player': {'keepPosition': False}})
         pg = await open_page(ctx, st)
         await seek(pg, 30)
-        await resize(pg, 1000)
+        await resize(pg, 600)
         s = await state(pg)
         check('keep position switched off: kick starts the vod over', s['t'] < 10, s)
         await b.close()

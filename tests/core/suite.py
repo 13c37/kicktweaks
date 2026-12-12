@@ -15,6 +15,7 @@ BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent.parent
 SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'tests' / '.build' / 'kicktweaks.test.user.js'
 FIXTURE = (ROOT / 'tests' / 'fixtures' / 'kick.html').read_text(encoding='utf-8')
+CSS = (ROOT / 'tests' / 'fixtures' / 'kick.css').read_text(encoding='utf-8')
 R = []
 
 def check(name, ok, info=''):
@@ -33,6 +34,13 @@ SHIMS = r"""(() => {
   window.GM_getValue = (k, d) => { const v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); };
   window.GM_setValue = (k, v) => localStorage.setItem('gm:' + k, JSON.stringify(v));
   window.GM_registerMenuCommand = (name, fn) => window.__menu.push({ name, fn });
+  // like the userscript manager: no cors. on real kick (canary) through playwright's __gmFetch, else a page fetch
+  window.__gmRequests = [];
+  window.GM_xmlhttpRequest = (o) => {
+    window.__gmRequests.push(o.url);
+    (window.__gmFetch ? window.__gmFetch(o.url) : fetch(o.url).then((r) => r.text().then((text) => ({ status: r.status, text }))))
+      .then((r) => o.onload?.({ status: r.status, responseText: r.text }), (e) => o.onerror?.(e));
+  };
   window.GM_addStyle = (css) => {
     const s = document.createElement('style');
     s.textContent = css;
@@ -52,6 +60,7 @@ async def setup(p, path='/xqc', copies=1, script=None):
     st = {'errs': []}
     async def kick(r): await r.fulfill(body=FIXTURE, content_type='text/html')
     await ctx.route('https://kick.com/**', kick)
+    await ctx.route('https://assets.kick.com/**', lambda r: r.fulfill(body=CSS, content_type='text/css', headers={'access-control-allow-origin': '*'}))
     await ctx.add_init_script(SHIMS)
     for _ in range(copies):
         await ctx.add_init_script(path=script or SCRIPT)

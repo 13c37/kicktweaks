@@ -1,0 +1,8 @@
+/* a stand-in for kick's tailwind css on assets.kick.com (served there by the suites): its desktop/phone breakpoint is
+   64rem, as flat @media blocks inside @layer utilities. the chat shows in the desktop layout only. */
+@layer theme, base, components, utilities;
+@layer utilities {
+  @media not all and (min-width: 64rem) { #channel-chatroom { display: none; } }
+  @media (min-width: 64rem) { #channel-chatroom { display: flex; } }
+  @container (min-width: 64rem) { #channel-chatroom { outline: 0; } }
+}

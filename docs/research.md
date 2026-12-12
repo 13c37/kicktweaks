@@ -23,7 +23,7 @@ the gap: nobody ships **one maintained, tested, cross-browser userscript of smal
 
 ## reported problems (kick itself)
 
-- **changing the window size resets the stream / vod**: reproduced 2026-12-11, see "player behaviour" below. only crossing 1024 px reloads; fullscreen and theatre don't. fixed by the player module (0.1.0).
+- **changing the window size resets the stream / vod**: reproduced 2026-12-11, see "player behaviour" below. only crossing 1024 px reloads; fullscreen and theatre don't. vods fixed by the player module (0.1.0), the reload itself (and live streams) by keeping the desktop layout (0.3.0), see "layouts" below.
 - quality falls back to auto in every new tab (kick-quality-saver, kicklab, cx enhancer all fix it). kick keeps it per tab, see below.
 - player starts muted (cx enhancer auto unmute).
 - live latency drifts; no catch-up (3 scripts).
@@ -45,6 +45,11 @@ the gap: nobody ships **one maintained, tested, cross-browser userscript of smal
   - native keys: space, `m`, `t`, `f`, `←` (−10 s), `→` (+30 s).
   - the volume control is a radix slider: `button[aria-label^="Mute"]` and, in the same parent, a track `span[dir=ltr][data-orientation=horizontal]` › `span` › thumb `span[role=slider][aria-label=Volume]` (`aria-valuenow` 0–100, muted shows 0). it only exists while the mouse is over the player. a pointer press on the track sets the volume there and kick updates the thumb, `video.volume` and the `volume` cookie together; keyboard events on the thumb (synthetic or real arrow keys on the page) and setting `video.volume` directly leave the slider and the cookie behind. kick has no wheel handling of its own.
   - resume (checked 2026-12-11, logged out): kick doesn't resume vods by itself. `?t=<seconds>` starts a vod there (`?t=5m0s`, `?start=`, `#t=` don't). a vod of a stream that is still live has a growing duration. whether kick resumes for logged-in users (it posts to `web.kick.com/api/v1/stream/<uuid>/playback`) is not checked.
+- layouts (checked live 2026-12-12): kick renders a desktop and a phone layout, switched at 64rem (1024 px) in three places, and each layout builds its own player, so crossing it reloads the stream. the phone player puts clip, quality and share in a top bar shown on tap and has no theatre button.
+  - js: `matchMedia('(min-width: 64rem)')` and `'not all and (min-width: 64rem)'`.
+  - css: tailwind `lg:`, as flat `@media (min-width:64rem)` / `@media not all and (min-width:64rem)` blocks in `@layer utilities` (layers: theme, base, components, utilities, properties, edge), in `assets.kick.com/main/_next/static/chunks/*.css?dpl=<deploy>`. those sheets send no cors headers (`cssRules` throws, a page `fetch` fails) and are `immutable` per url.
+  - state: a viewport store fed by a `ResizeObserver`, `breakPoints = {mobile: 640, tablet: 768, desktop: 1024, desktopLarge: 1280}`, read on every resize; `useIsMobile()` (mobile or tablet) switches e.g. the chat footer, whose input shrinks to ~22 px if only js and css are moved. the bundles are turbopack: chunks push `[script, id, factory, …]` onto `globalThis.TURBOPACK` (an array until the runtime replaces it with `{push}`), and a factory exports with `ctx.s([name, kind, value, …])`.
+  - moving all three to 40rem (640 px) keeps the desktop page and its player down to 640 px with no reload. the desktop control bar needs ~530 px, the player next to chat gets 564 px at 960 px and 404 px at 800 px.
 - vod links: take them from the page (`a[data-testid=media-card-thumbnail]` on `/<slug>/videos`). `/api/v2/channels/<slug>/videos` lists `video.uuid`s that are a 404 for some channels (checked 2026-12-11); the working ids are ulid-like (`01a2…`).
 - kick keeps chat settings in `localStorage['chatroom-user-preferences']` (font size, spacing, timestamps, leaderboard, banner): don't duplicate those settings.
 - class names are tailwind utility soup: never select by class; use ids, `data-testid`, `aria-label`, element names.

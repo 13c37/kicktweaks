@@ -4,14 +4,18 @@
 // moment (docs/research.md). kick keeps the quality only per tab (sessionStorage `stream_quality`).
 // kick doesn't resume vods (logged out, 2026-12-11); a link with ?t=<seconds> is its own way to start somewhere.
 // volume, mute, theatre (t), fullscreen (f) and seeking (arrows) are kick's own and left alone.
+// the reload comes from kick's two layouts: desktop and phone, switched at 64rem (1024px) by matchMedia and by the same
+// breakpoint in its css. each layout builds its own player, and the phone one hides clip, theatre and quality behind a
+// tap. desktopLayout moves that breakpoint down to 40rem (640px), so a half-snapped window keeps the desktop page.
 defineModule({
   id: 'player',
   name: 'player',
   hint: 'fixes for kick\'s video player',
-  defaults: { keepPosition: true, resume: true, quality: true, scrollVolume: false, volumeStep: '5' },
+  defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true, scrollVolume: false, volumeStep: '5' },
   fields: [
     ['playback', [
-      ['keepPosition', 'keep the position when the layout changes', 'switch', 'kick restarts a vod from the beginning when the window crosses 1024px'],
+      ['desktopLayout', 'keep the desktop layout in small windows', 'switch', 'down to 640px: no reload and all player buttons when the window gets narrow; applies after reloading kick'],
+      ['keepPosition', 'keep the position when the layout changes', 'switch', 'kick restarts a vod from the beginning when a resize reloads the player'],
       ['resume', 'continue vods where you stopped', 'switch', 'also after closing the tab; a link with ?t= wins'],
       ['quality', 'remember the quality in new tabs', 'switch', 'kick forgets it in every new tab'],
     ]],
@@ -21,7 +25,10 @@ defineModule({
     ]],
   ],
   start(settings) {
-    // every setting is read when it is needed, so saving the panel applies it without a reload
+    // every setting but desktopLayout is read when it is needed, so saving the panel applies it without a reload
+    const layout = settings.desktopLayout;
+    if (layout) keepDesktopLayout();
+
     const QUALITY = 'stream_quality';
     let quality = GM_getValue('player:quality', null);
     // before kick's player starts (document-start): a new tab gets the last quality picked in any tab
@@ -141,6 +148,154 @@ defineModule({
       track.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
     }, { passive: false, capture: true });
 
-    return { refresh() {} };
+    return { refresh() { if (settings.desktopLayout !== layout) toast('reload kick to switch the layout'); } };
   },
 });
+
+// kick's desktop/phone breakpoint, in its js and its css, moved from 64rem down to 40rem. runs before kick's own code.
+// js: kick asks matchMedia('(min-width: 64rem)') (and 'not all and …'), so it gets the 40rem answer and its change events.
+// css: kick's stylesheets come from assets.kick.com without cors headers, so the page can't read their rules; they are
+// fetched with GM_xmlhttpRequest, and only the 64rem @media blocks are copied, with 40rem and inside the same @layer, into
+// one <style> after kick's sheets. copies are cached per stylesheet url; the urls change with every kick deploy.
+// state: kick also keeps 'mobile|tablet|desktop' from a ResizeObserver and its breakPoints object (desktop: 1024), read
+// by useIsMobile (the chat footer, for one). its bundles register through globalThis.TURBOPACK, so every module factory
+// gets a look at its exports, and that object gets desktop: 640.
+// controls: the desktop bar needs ~530px; next to chat the player gets narrower than that below ~950px, so a narrow
+// player gets smaller buttons without the uptime clock and the clip label, and a very narrow one a dot for LIVE.
+function keepDesktopLayout() {
+  const DESKTOP = /\(min-width:\s*64rem\)/g;
+  const LOW = '(min-width: 40rem)';
+  const CACHE = 'player:layoutCss';
+  const KEEP = 60;
+  const matchMedia = unsafeWindow.matchMedia;
+  unsafeWindow.matchMedia = function (query) { return matchMedia.call(this, String(query).replace(DESKTOP, LOW)); };
+  lowerBreakPoints();
+
+  const isDesktop = (media) => media.replace(DESKTOP, '') !== media;
+  // the rules on the way to a 64rem @media block, so the copy keeps kick's layers and conditions
+  const copy = (rules) => {
+    let out = '';
+    for (const rule of rules) {
+      if (rule instanceof CSSMediaRule && isDesktop(rule.media.mediaText)) {
+        out += `@media ${rule.media.mediaText.replace(DESKTOP, LOW)}{${[...rule.cssRules].map((r) => r.cssText).join('')}}`;
+        continue;
+      }
+      const inner = rule.cssRules ? copy(rule.cssRules) : '';
+      if (!inner) continue;
+      if (rule instanceof CSSLayerBlockRule && rule.name) out += `@layer ${rule.name}{${inner}}`;
+      else if (rule instanceof CSSMediaRule) out += `@media ${rule.media.mediaText}{${inner}}`;
+      else if (rule instanceof CSSSupportsRule) out += `@supports ${rule.conditionText}{${inner}}`;
+      else if (rule instanceof CSSStyleRule) out += `${rule.selectorText}{${inner}}`;
+    }
+    return out;
+  };
+
+  const cache = GM_getValue(CACHE, {}); // { url: [css, used at] }
+  const copies = {};
+  const asked = new Set();
+  const style = document.createElement('style');
+  style.id = 'kt-player-layout';
+  const sheets = () => [...document.querySelectorAll('link[rel="stylesheet"][href^="https://assets.kick.com/"]')];
+  const render = () => {
+    const css = sheets().map((link) => copies[link.href]).filter(Boolean).join('\n');
+    if (style.textContent !== css) style.textContent = css;
+    // after kick's sheets, also the ones next.js adds later: same layer, later wins, like kick's own order
+    const parent = document.head || document.documentElement;
+    if (parent && parent.lastElementChild !== style) parent.append(style);
+  };
+  const save = (url, css) => {
+    cache[url] = [css, Date.now()];
+    const urls = Object.keys(cache);
+    if (urls.length > KEEP) urls.sort((a, b) => cache[a][1] - cache[b][1]).slice(0, urls.length - KEEP).forEach((u) => delete cache[u]);
+    GM_setValue(CACHE, cache);
+  };
+  const load = (url) => {
+    if (asked.has(url)) return;
+    asked.add(url);
+    if (cache[url]) { copies[url] = cache[url][0]; return; }
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url,
+      onload: (r) => {
+        if (r.status !== 200) return console.error(LOG, 'desktop layout: no stylesheet', r.status, url);
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(r.responseText);
+        copies[url] = copy(sheet.cssRules);
+        save(url, copies[url]);
+        render();
+      },
+      onerror: () => console.error(LOG, 'desktop layout: no stylesheet', url),
+    });
+  };
+  observe(() => {
+    if (!document.documentElement) return;
+    for (const link of sheets()) load(link.href);
+    render();
+  });
+  compactControls();
+}
+
+// the bar: a left group (play, mute, clock, LIVE) and a right one (pip, clip, captions, theatre, fullscreen, quality)
+const NARROW = 560;
+const TINY = 340;
+function compactControls() {
+  const bar = (level) => {
+    const player = `#injected-channel-player[data-kt-player-narrow${level ? `="${level}"` : ''}]`;
+    const right = `${player} div:has(> [data-testid="video-player-pip"])`;
+    const left = `${player} div:has(+ div > [data-testid="video-player-pip"])`;
+    return { left, right, buttons: `${left} > button, ${left} > div > button, ${right} > button` };
+  };
+  const narrow = bar();
+  const tiny = bar('tiny');
+  GM_addStyle(`
+    ${narrow.left}, ${narrow.right} { gap: 0 !important; }
+    ${narrow.buttons} { min-width: 0 !important; width: 34px !important; padding-inline: 0 !important; }
+    ${narrow.left} > span, ${narrow.right} > [data-testid="video-player-clip"] span { display: none !important; }
+    ${tiny.buttons} { width: 28px !important; }
+    ${tiny.left} > button:has(> svg) > span { display: none !important; }
+  `);
+  const sizes = new ResizeObserver((entries) => {
+    for (const { target, contentRect: { width } } of entries) {
+      const level = width >= NARROW || !width ? null : width < TINY ? 'tiny' : 'narrow';
+      if (level) target.setAttribute('data-kt-player-narrow', level);
+      else target.removeAttribute('data-kt-player-narrow');
+    }
+  });
+  let watched;
+  observe(() => {
+    const player = $('player');
+    if (player && player !== watched) { if (watched) sizes.unobserve(watched); sizes.observe((watched = player)); }
+  });
+}
+
+// chunks push [script, id, factory, id, factory, …]: first onto an array, then onto the runtime's { push } that
+// replaces it. a factory exports with ctx.s([name, kind, value, …]), and breakPoints is a plain object read on every
+// resize, so changing it in place moves kick's viewport state too.
+function lowerBreakPoints() {
+  const exports = (list) => {
+    const i = Array.isArray(list) ? list.indexOf('breakPoints') : -1;
+    const points = i >= 0 && list[i + 2];
+    if (points && points.desktop === 1024) points.desktop = 640;
+  };
+  const wrap = (factory) => function (ctx) {
+    if (ctx && typeof ctx.s === 'function' && !Object.hasOwn(ctx, 's')) {
+      const s = ctx.s;
+      ctx.s = function (list) { exports(list); return s.apply(this, arguments); };
+    }
+    return factory.apply(this, arguments);
+  };
+  const patch = (chunk) => {
+    if (Array.isArray(chunk)) for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
+    return chunk;
+  };
+  const hook = (target) => {
+    if (!target || typeof target.push !== 'function' || target.__kt) return target;
+    const push = target.push;
+    Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map(patch)); } });
+    Object.defineProperty(target, '__kt', { value: true });
+    if (Array.isArray(target)) target.forEach(patch);
+    return target;
+  };
+  let current = hook(unsafeWindow.TURBOPACK);
+  Object.defineProperty(unsafeWindow, 'TURBOPACK', { configurable: true, get: () => current, set: (v) => { current = hook(v); } });
+}

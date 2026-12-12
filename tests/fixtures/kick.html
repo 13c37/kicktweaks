@@ -9,7 +9,9 @@
   modelled on kick.com in dec 2026 (see docs/research.md). when kick changes its markup, change this file first.
   ?light renders kick's light theme (<html class="light">).
   the player plays tests/fixtures/clip.webm (served at /__clip.webm by the player suite) and copies kick's breakpoint
-  reload: when the window crosses 1024px, the wrapper is rendered anew and the stream reloads from 0.
+  reload: when matchMedia('(min-width: 64rem)') changes (1024px), the wrapper is rendered anew and the stream reloads
+  from 0. the same breakpoint is in tests/fixtures/kick.css (served from assets.kick.com by the suites), and in a tiny
+  copy of kick's turbopack bundles: a chunk before the runtime and one after it export `breakPoints` objects.
   kick keeps the picked quality in sessionStorage `stream_quality`; __bootQuality is what it found at start.
   the volume control copies kick's radix slider: a pointer press on the track sets the volume, slider and `volume` cookie
   together; setting video.volume directly leaves the slider and the cookie behind, like on kick. muted shows as 0.
@@ -21,12 +23,34 @@
   html.light body { background: #fff; color: #0b0e0f; }
   .under-header { display: flex; }
   #sidebar-wrapper { width: 240px; }
-  main { flex: 1; display: flex; flex-direction: column; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   #injected-channel-player { aspect-ratio: 16 / 9; background: #000; }
   #video-player { width: 100%; height: 100%; }
-  #channel-chatroom { width: 340px; display: flex; flex-direction: column; }
+  #channel-chatroom { width: 340px; flex-direction: column; } /* display: kick.css */
   .volume-track { display: inline-block; width: 100px; height: 16px; background: #333; vertical-align: middle; }
 </style>
+<link rel="stylesheet" href="https://assets.kick.com/main/_next/static/chunks/fixture.css?dpl=test">
+<script>
+  // kick's bundles: chunks push [script, id, factory, …] onto globalThis.TURBOPACK, an array until the runtime takes it
+  // over with { push }; a factory exports with ctx.s([name, kind, value, …])
+  (globalThis.TURBOPACK || (globalThis.TURBOPACK = [])).push(['early.js', 1, (e) => {
+    const points = { mobile: 640, tablet: 768, desktop: 1024, desktopLarge: 1280 };
+    e.s(['breakPoints', 0, points]);
+    window.__breakPoints = points;
+  }]);
+  (() => {
+    const ctx = { s(list) { this.exports = list; } };
+    const run = (chunk) => { for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i](Object.create(ctx)); };
+    const early = globalThis.TURBOPACK;
+    globalThis.TURBOPACK = { push: run };
+    early.forEach(run);
+  })();
+  globalThis.TURBOPACK.push(['late.js', 2, (e) => {
+    const points = { mobile: 640, tablet: 768, desktop: 1024, desktopLarge: 1280 };
+    e.s(['breakPoints', 0, points]);
+    window.__lateBreakPoints = points;
+  }]);
+</script>
 </head>
 <body>
 <div class="contents">
@@ -138,11 +162,8 @@ window.__bootQuality = sessionStorage.getItem('stream_quality');
   });
   addEventListener('popstate', render);
   // kick's breakpoint reload: a new wrapper around the same <video>, then the stream loads again from 0
-  let wide = innerWidth >= 1024;
   window.__reloads = 0;
-  addEventListener('resize', () => {
-    if ((innerWidth >= 1024) === wide) return;
-    wide = innerWidth >= 1024;
+  matchMedia('(min-width: 64rem)').addEventListener('change', () => {
     const wrap = document.getElementById('injected-channel-player');
     const video = document.getElementById('video-player');
     if (!wrap || !video) return;

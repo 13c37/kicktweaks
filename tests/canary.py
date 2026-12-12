@@ -1,8 +1,10 @@
 """Live canary: do kicktweaks' selectors still match the real kick.com?
 
 Opens the real kick.com home page, a live channel and one of its vods in headless Chromium with the test build
-(`node build.js --test`) and checks every SEL entry in src/core.js on the pages its `on` list names. Read-only: no
-login, no chat, nothing sent. Run by .github/workflows/canary.yml once a week and by hand before a release.
+(`node build.js --test`) and checks every SEL entry in src/core.js on the pages its `on` list names. Then the channel
+again with the release build, narrowed from 1600 to 960px: kick's desktop layout must stay (its 64rem breakpoint in js,
+css and its breakPoints object; see docs/research.md). Read-only: no login, no chat, nothing sent. Run by
+.github/workflows/canary.yml once a week and by hand before a release.
 
     node build.js --test
     python tests/canary.py
@@ -15,6 +17,7 @@ from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / 'tests' / '.build' / 'kicktweaks.test.user.js'
+RELEASE = ROOT / 'kicktweaks.user.js'
 SHIMS = (ROOT / 'tests' / 'core' / 'suite.py').read_text(encoding='utf-8').split('SHIMS = r"""', 1)[1].split('"""', 1)[0]
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36'
 
@@ -42,6 +45,37 @@ async def check_page(pg, want):
       }
       return out;
     }""", want)
+
+# the release build keeps kick's desktop layout below 1024px; kick's own matchMedia queries are spied on after it
+async def check_layout(b, channel):
+    ctx = await b.new_context(viewport={'width': 1600, 'height': 900}, user_agent=UA, locale='en-US')
+    async def gm_fetch(url):
+        r = await ctx.request.get(url)
+        return {'status': r.status, 'text': await r.text()}
+    await ctx.expose_function('__gmFetch', gm_fetch)
+    await ctx.add_init_script(SHIMS)
+    await ctx.add_init_script(path=RELEASE)
+    await ctx.add_init_script('''(() => { const mm = window.matchMedia; window.__queries = new Set();
+      window.matchMedia = function (q) { window.__queries.add(String(q)); return mm.call(this, q); }; })();''')
+    pg = await ctx.new_page()
+    await pg.goto(channel, wait_until='domcontentloaded')
+    await settle(pg, 'video-player video')
+    await pg.wait_for_timeout(3000)
+    await pg.evaluate('''() => { window.__events = []; window.__wrap = document.getElementById('injected-channel-player');
+      const v = document.querySelector('video#video-player');
+      ['abort', 'emptied'].forEach((e) => v?.addEventListener(e, () => window.__events.push(e))); }''')
+    await pg.set_viewport_size({'width': 960, 'height': 900})
+    await pg.wait_for_timeout(4000)
+    r = await pg.evaluate('''() => ({
+      queries: [...window.__queries].some((q) => /\\(min-width:\\s*64rem\\)/.test(q)),
+      css: (document.getElementById('kt-player-layout')?.textContent || '').includes('40rem'),
+      reload: window.__events.length > 0 || window.__wrap !== document.getElementById('injected-channel-player'),
+      input: Math.round(document.querySelector('#channel-chatroom [contenteditable]')?.getBoundingClientRect().width ?? -1) })''')
+    await ctx.close()
+    # the chat input is 22px when kick's breakPoints object kept 1024; missing chat (it failed to connect) is not checked
+    bad = not r['queries'] or not r['css'] or r['reload'] or 0 <= r['input'] < 100
+    print(('FAIL ' if bad else 'PASS ') + f'desktop layout at 960px {channel}', r)
+    return bad
 
 async def main():
     failed = False
@@ -96,6 +130,8 @@ async def main():
             print(('FAIL ' if r.get('error') or r['missing'] else 'PASS ') + f'vod {vod}', r)
         else:
             print('SKIP vod: no vod found for the first channels')
+        if channels:
+            failed |= await check_layout(b, 'https://kick.com' + channels[0])
         await b.close()
     sys.exit(1 if failed else 0)
 

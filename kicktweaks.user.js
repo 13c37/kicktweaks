@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         kicktweaks
 // @namespace    https://github.com/13c37/kicktweaks
-// @version      0.3.0
+// @version      0.4.0
 // @description  Small tweaks for kick.com in one script, each with its own switch: player, chat and a cleaner page. Works next to 7TV, NipahTV and Kick Enhancer.
 // @author       13c37
 // @license      MIT
@@ -169,6 +169,67 @@
     domListeners.push(fn);
     if (domListeners.length === 1) domObserver.observe(document, { childList: true, subtree: true });
     fn();
+  }
+
+  // kick's bundles are turbopack chunks: they push [script, id, factory, id, factory, …] onto globalThis.TURBOPACK, an
+  // array until kick's runtime replaces it with { push } and runs what was queued. a factory exports through
+  // ctx.s([name, 0, value, …]) or ([name, getter, setter?, …]). onExports(fn) calls fn(exp) for every export list before
+  // kick reads it: exp.has(name), exp.get(name) and exp.wrap(name, (value) => replacement). needs document-start.
+  const exportListeners = [];
+  function exportsOf(list) {
+    const at = (name) => {
+      for (let i = 0; i < list.length;) {
+        if (list[i] === name) return i;
+        i += list[i + 1] === 0 ? 3 : typeof list[i + 2] === 'function' ? 3 : 2;
+      }
+      return -1;
+    };
+    return {
+      has: (name) => at(name) >= 0,
+      get(name) {
+        const i = at(name);
+        if (i < 0) return undefined;
+        return list[i + 1] === 0 ? list[i + 2] : typeof list[i + 1] === 'function' ? list[i + 1]() : undefined;
+      },
+      wrap(name, fn) {
+        const i = at(name);
+        if (i < 0) return;
+        if (list[i + 1] === 0) list[i + 2] = fn(list[i + 2]);
+        else if (typeof list[i + 1] === 'function') { const get = list[i + 1]; list[i + 1] = () => fn(get()); }
+      },
+    };
+  }
+  function onExports(fn) {
+    exportListeners.push(fn);
+    if (exportListeners.length > 1) return;
+    const exports = (list) => {
+      if (!Array.isArray(list)) return;
+      const exp = exportsOf(list);
+      for (const listener of exportListeners) {
+        try { listener(exp); } catch (err) { console.error(LOG, err); }
+      }
+    };
+    const wrap = (factory) => function (ctx) {
+      if (ctx && typeof ctx.s === 'function' && !Object.hasOwn(ctx, 's')) {
+        const s = ctx.s;
+        ctx.s = function (list) { exports(list); return s.apply(this, arguments); };
+      }
+      return factory.apply(this, arguments);
+    };
+    const patch = (chunk) => {
+      if (Array.isArray(chunk)) for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
+      return chunk;
+    };
+    const hook = (target) => {
+      if (!target || typeof target.push !== 'function' || target.__kt) return target;
+      const push = target.push;
+      Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map(patch)); } });
+      Object.defineProperty(target, '__kt', { value: true });
+      if (Array.isArray(target)) target.forEach(patch);
+      return target;
+    };
+    let current = hook(unsafeWindow.TURBOPACK);
+    Object.defineProperty(unsafeWindow, 'TURBOPACK', { configurable: true, get: () => current, set: (v) => { current = hook(v); } });
   }
 
   function startModules() {
@@ -600,36 +661,62 @@
     });
   }
 
-  // chunks push [script, id, factory, id, factory, …]: first onto an array, then onto the runtime's { push } that
-  // replaces it. a factory exports with ctx.s([name, kind, value, …]), and breakPoints is a plain object read on every
-  // resize, so changing it in place moves kick's viewport state too.
+  // breakPoints is a plain object in a turbopack module, read on every resize, so changing it in place moves kick's
+  // viewport state too (onExports in the core).
   function lowerBreakPoints() {
-    const exports = (list) => {
-      const i = Array.isArray(list) ? list.indexOf('breakPoints') : -1;
-      const points = i >= 0 && list[i + 2];
+    onExports((exp) => {
+      const points = exp.has('breakPoints') && exp.get('breakPoints');
       if (points && points.desktop === 1024) points.desktop = 640;
+    });
+  }
+
+  // ── sidebar: keeps kick's sidebar open or closed ───────────────────────────
+  // kick resets its left sidebar whenever the window crosses one of its breakpoints: open from 1280px, closed below,
+  // whatever you picked, because an effect calls updateSidebar(<default for the width>, false) on every breakpoint
+  // change. it also forgets your pick on reload. kick's sidebar store is a turbopack module (exports useStore and
+  // useSidebarContext): its useStore is wrapped so that those resets get the state you last picked with kick's own
+  // button (toggleSidebar), saved in `sidebar:state`. only on kick's desktop page; the phone layout has no sidebar.
+  defineModule({
+    id: 'sidebar',
+    name: 'sidebar',
+    hint: 'keeps kick\'s sidebar open or closed as you left it, also when the window is resized or kick is reloaded',
+    defaults: {},
+    fields: [],
+    start() { keepSidebar(); },
+  });
+
+  function keepSidebar() {
+    const KEY = 'sidebar:state';
+    // the player's desktopLayout moves this query to 40rem, so it follows whichever layout kick shows
+    const desktop = () => unsafeWindow.matchMedia('(min-width: 64rem)').matches;
+    let saved = GM_getValue(KEY, null);
+    let current = null;
+    const made = new WeakMap();
+    const once = (fn, make) => { if (!made.has(fn)) made.set(fn, make(fn)); return made.get(fn); };
+    // stable replacements, so kick's effects don't run again for a new function
+    const update = (fn) => function (state, animate) {
+      if (animate === false && saved && desktop()) state = saved;
+      return fn.apply(this, [state, ...[...arguments].slice(1)]);
     };
-    const wrap = (factory) => function (ctx) {
-      if (ctx && typeof ctx.s === 'function' && !Object.hasOwn(ctx, 's')) {
-        const s = ctx.s;
-        ctx.s = function (list) { exports(list); return s.apply(this, arguments); };
+    const toggle = (fn) => function () {
+      if (desktop() && (current === 'open' || current === 'closed')) {
+        saved = current === 'open' ? 'closed' : 'open';
+        GM_setValue(KEY, saved);
       }
-      return factory.apply(this, arguments);
+      return fn.apply(this, arguments);
     };
-    const patch = (chunk) => {
-      if (Array.isArray(chunk)) for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
-      return chunk;
-    };
-    const hook = (target) => {
-      if (!target || typeof target.push !== 'function' || target.__kt) return target;
-      const push = target.push;
-      Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map(patch)); } });
-      Object.defineProperty(target, '__kt', { value: true });
-      if (Array.isArray(target)) target.forEach(patch);
-      return target;
-    };
-    let current = hook(unsafeWindow.TURBOPACK);
-    Object.defineProperty(unsafeWindow, 'TURBOPACK', { configurable: true, get: () => current, set: (v) => { current = hook(v); } });
+    onExports((exp) => {
+      if (!exp.has('useSidebarContext') || !exp.has('useStore')) return;
+      exp.wrap('useStore', (useStore) => typeof useStore !== 'function' ? useStore : function (selector, ...rest) {
+        return useStore.call(this, (state) => {
+          current = state?.state ?? current;
+          const value = typeof selector === 'function' ? selector(state) : state;
+          if (value && value === state?.updateSidebar) return once(value, update);
+          if (value && value === state?.toggleSidebar) return once(value, toggle);
+          return value;
+        }, ...rest);
+      });
+    });
   }
 
   // ── start ────────────────────────────────────────────────────────────────

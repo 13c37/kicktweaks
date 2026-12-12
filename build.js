@@ -12,7 +12,7 @@ const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'kicktweaks.user.js');
 const TEST_OUT = path.join(ROOT, 'tests', '.build', 'kicktweaks.test.user.js');
 // order of the settings panel
-const MODULES = ['player'];
+const MODULES = ['player', 'sidebar'];
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const indent = (text) => text.replace(/^(?=.)/gm, '  ');

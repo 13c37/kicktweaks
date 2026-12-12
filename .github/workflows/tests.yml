@@ -29,6 +29,7 @@ jobs:
       - run: node build.js --test
       - run: python tests/core/suite.py
       - run: python tests/player/suite.py
+      - run: python tests/sidebar/suite.py
 
   actionlint:
     runs-on: ubuntu-latest

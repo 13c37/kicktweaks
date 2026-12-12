@@ -55,7 +55,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### greasy fork
 
-published as [script 610401](https://greasyfork.org/en/scripts/610401-kicktweaks). it syncs from `https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js`, so a merged version bump reaches greasy fork without manual steps. the additional info syncs from `https://raw.githubusercontent.com/13c37/kicktweaks/main/GREASYFORK.md`; update that file when user-facing text changes. the push webhook syncs both files on every push to `main`; until it is set up, greasy fork's periodic check picks changes up within about a day.
+published as [script 610401](https://greasyfork.org/en/scripts/610401-kicktweaks). it syncs from `https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js`, so a merged version bump reaches greasy fork without manual steps. the additional info syncs from `https://raw.githubusercontent.com/13c37/kicktweaks/main/GREASYFORK.md`; update that file when user-facing text changes. the push webhook syncs both files on every push to `main`, so a change to `GREASYFORK.md` alone needs no version bump.
 
 ### other kick extensions
 

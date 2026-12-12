@@ -2,7 +2,7 @@
 // @name         kicktweaks
 // @namespace    https://github.com/13c37/kicktweaks
 // @version      0.4.0
-// @description  Small tweaks for kick.com in one script, each with its own switch: player, chat and a cleaner page. Works next to 7TV, NipahTV and Kick Enhancer.
+// @description  Small tweaks for kick.com in one script, each with its own switch: streams and VODs that don't reload when you resize the window, VOD resume, scroll volume and a sidebar that stays as you left it. Works next to 7TV, NipahTV and Kick Enhancer.
 // @author       13c37
 // @license      MIT
 // @homepageURL  https://github.com/13c37/kicktweaks

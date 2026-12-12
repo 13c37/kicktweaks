@@ -197,6 +197,10 @@ async def main():
         await open_panel(pg)
         await open_panel(pg)
         check('panel: opening twice gives one panel', await ev(pg, "() => document.querySelectorAll('.kt-overlay').length") == 1)
+        got = await ev(pg, "() => { const o = document.querySelector('.kt-overlay'); const a = o.querySelector('header .kt-by a'); const r = o.querySelector('.kt-reset');"
+                           " return [a.closest('.kt-by').textContent, a.href, getComputedStyle(r).color, !!o.querySelector('footer a')]; }")
+        check('panel: header says by 13c37 linking the repo, reset is red, no github link in the footer',
+              got == ['by 13c37', 'https://github.com/13c37/kicktweaks', 'rgb(244, 33, 46)', False], got)
         await ev(pg, "() => document.documentElement.classList.add('light')")
         await pg.wait_for_timeout(50)
         check('panel: follows kick switching to light', not await ev(pg, "() => document.querySelector('.kt-panel').classList.contains('kt-dark')"))

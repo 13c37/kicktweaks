@@ -11,7 +11,7 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 - 0.4.0: module `sidebar` (on by default): kick's sidebar keeps the open / closed state you picked over its breakpoint resets and reloads (`sidebar:state`); the turbopack hook moved to the core (`onExports`). sidebar suite (12 checks), canary checks it at 1600 → 960 → 1600 px; checked on real kick.com (closed at 1600 stays closed at 1100 / 700 / 1600 and after a reload, open at 1100 stays open at 1050 / 1600 and after a reload).
 - next: nothing planned; the scope is the player (decisions.md). ideas go to issues.
 - greasy fork: listed as script 610401 (2026-12-11), code and additional info synced from `main` by the push webhook (since 2026-12-12; 0.4.0 synced by hand before it).
-- open: real-browser check of 0.1.0 and 0.3.0 next to 7tv and kick-enhancer, logged in (maintainer's browser).
+- the maintainer's real-browser check of 0.4.0 passed (2026-12-12).
 
 ## plan
 

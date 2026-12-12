@@ -39,6 +39,10 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 
 - sidebar (new): kick's left sidebar stays open or closed as you left it, also when the window is resized (kick opened it again from 1280 px wide and closed it below) and after reloading kick
 
+### 0.3.1
+
+- settings: the header says "by 13c37" with a link to the repo, and "reset to defaults" is red
+
 ### 0.3.0
 
 - player: kick's desktop layout stays down to 640 px wide (kick switches to its phone layout below 1024 px). snapping or resizing the window no longer reloads the stream, and a half-screen window keeps all player buttons (clip, theatre, quality, …); a narrow player gets smaller buttons. switch: **keep the desktop layout in small windows**

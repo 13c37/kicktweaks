@@ -268,34 +268,11 @@ function compactControls() {
   });
 }
 
-// chunks push [script, id, factory, id, factory, …]: first onto an array, then onto the runtime's { push } that
-// replaces it. a factory exports with ctx.s([name, kind, value, …]), and breakPoints is a plain object read on every
-// resize, so changing it in place moves kick's viewport state too.
+// breakPoints is a plain object in a turbopack module, read on every resize, so changing it in place moves kick's
+// viewport state too (onExports in the core).
 function lowerBreakPoints() {
-  const exports = (list) => {
-    const i = Array.isArray(list) ? list.indexOf('breakPoints') : -1;
-    const points = i >= 0 && list[i + 2];
+  onExports((exp) => {
+    const points = exp.has('breakPoints') && exp.get('breakPoints');
     if (points && points.desktop === 1024) points.desktop = 640;
-  };
-  const wrap = (factory) => function (ctx) {
-    if (ctx && typeof ctx.s === 'function' && !Object.hasOwn(ctx, 's')) {
-      const s = ctx.s;
-      ctx.s = function (list) { exports(list); return s.apply(this, arguments); };
-    }
-    return factory.apply(this, arguments);
-  };
-  const patch = (chunk) => {
-    if (Array.isArray(chunk)) for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
-    return chunk;
-  };
-  const hook = (target) => {
-    if (!target || typeof target.push !== 'function' || target.__kt) return target;
-    const push = target.push;
-    Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map(patch)); } });
-    Object.defineProperty(target, '__kt', { value: true });
-    if (Array.isArray(target)) target.forEach(patch);
-    return target;
-  };
-  let current = hook(unsafeWindow.TURBOPACK);
-  Object.defineProperty(unsafeWindow, 'TURBOPACK', { configurable: true, get: () => current, set: (v) => { current = hook(v); } });
+  });
 }

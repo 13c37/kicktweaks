@@ -5,13 +5,14 @@
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/610401?label=installs)](https://greasyfork.org/en/scripts/610401-kicktweaks)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-a userscript that makes kick.com's player smoother: no more streams reloading and vods restarting when you resize or snap the window, and the full desktop player in half-screen windows. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
+a userscript that makes kick.com's player smoother: no more streams reloading and vods restarting when you resize or snap the window, the full desktop player in half-screen windows, and a sidebar that stays open or closed as you left it. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
 
 what's planned next and in which order: [docs/state.md](docs/state.md).
 
 | tweak | what it does |
 |---|---|
 | **player** | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; optional: scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
+| **sidebar** | keeps kick's left sidebar open or closed as you left it: kick opens or closes it by itself when the window crosses 1280 px, and forgets your choice on reload |
 
 ## install
 
@@ -33,6 +34,10 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 - **debug**: open devtools (`f12`) → console and filter for `[kicktweaks]`.
 
 ## changelog
+
+### 0.4.0
+
+- sidebar (new): kick's left sidebar stays open or closed as you left it, also when the window is resized (kick opened it again from 1280 px wide and closed it below) and after reloading kick
 
 ### 0.3.0
 

@@ -10,8 +10,8 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 - 0.3.0: `desktopLayout` switch in `player` (on by default): kick's desktop layout down to 640 px, so no reload and the full control bar in half-screen windows; compact controls for a narrow player. player suite (50 checks), canary checks the layout at 960 px; checked on real kick.com in chrome (live stream at 1100 / 1000 / 960 / 800 / 680 px: no reload, all 9 buttons, chat input full width; reload at 600 px as intended).
 - 0.4.0: module `sidebar` (on by default): kick's sidebar keeps the open / closed state you picked over its breakpoint resets and reloads (`sidebar:state`); the turbopack hook moved to the core (`onExports`). sidebar suite (12 checks), canary checks it at 1600 → 960 → 1600 px; checked on real kick.com (closed at 1600 stays closed at 1100 / 700 / 1600 and after a reload, open at 1100 stays open at 1050 / 1600 and after a reload).
 - next: nothing planned; the scope is the player (decisions.md). ideas go to issues.
-- greasy fork: listed as script 610401 (2026-12-11), code and additional info synced from `main`.
-- open: greasy fork push webhook (maintainer); real-browser check of 0.1.0 and 0.3.0 next to 7tv and kick-enhancer, logged in (maintainer's browser).
+- greasy fork: listed as script 610401 (2026-12-11), code and additional info synced from `main` by the push webhook (since 2026-12-12; 0.4.0 synced by hand before it).
+- open: real-browser check of 0.1.0 and 0.3.0 next to 7tv and kick-enhancer, logged in (maintainer's browser).
 
 ## plan
 
@@ -65,5 +65,4 @@ chat tweaks, page cleanup, live latency / catch-up and watched-vod marks: out of
 ## needs the maintainer
 
 - ok to create the public repo and push the first commit to `main` (phase 0).
-- greasy fork: the push webhook on this repo (the listing exists); needs the account's webhook secret.
 - real-browser checks before releases.

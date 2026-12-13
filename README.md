@@ -7,8 +7,6 @@
 
 a userscript that makes kick.com's player smoother: no more streams reloading and vods restarting when you resize or snap the window, the full desktop player in half-screen windows, and a sidebar that stays open or closed as you left it. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
 
-what's planned next and in which order: [docs/state.md](docs/state.md).
-
 | tweak | what it does |
 |---|---|
 | **player** | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; optional: scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |

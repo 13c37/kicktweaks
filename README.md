@@ -9,7 +9,7 @@ a userscript that makes kick.com's player smoother: no more streams reloading an
 
 | tweak | what it does |
 |---|---|
-| **player** | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; optional: scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
+| **player** | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
 | **sidebar** | keeps kick's left sidebar open or closed as you left it: kick opens or closes it by itself when the window crosses 1280 px, and forgets your choice on reload |
 
 ## install
@@ -36,6 +36,7 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 ### 0.4.1
 
 - settings: changes save as you make them, without a save button; **reset to defaults** asks once more first. the panel matches the author's x.com scripts: the title links the repo, "maintained by 13c37" in the footer, 600 px wide, full screen on small windows, and `tab` stays inside it
+- player: scroll volume (scroll over the mute button or volume slider) is now on by default
 
 ### 0.4.0
 

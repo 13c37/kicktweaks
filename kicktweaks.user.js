@@ -455,7 +455,7 @@
     id: 'player',
     name: 'player',
     hint: 'fixes for kick\'s video player',
-    defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true, scrollVolume: false, volumeStep: '5' },
+    defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true, scrollVolume: true, volumeStep: '5' },
     fields: [
       ['playback', [
         ['desktopLayout', 'keep the desktop layout in small windows', 'switch', 'down to 640px: no reload and all player buttons when the window gets narrow; applies after reloading kick'],

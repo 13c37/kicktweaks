@@ -255,60 +255,94 @@ function openSettings() {
     for (const mod of MODULES) {
       for (const [key, input] of Object.entries(inputs[mod.id])) {
         input[input.type === 'checkbox' ? 'checked' : 'value'] = key ? values(mod)[key] : modules(mod);
+        if (input.type === 'text') input.dispatchEvent(new Event('input'));
       }
     }
     sync();
   };
-  const close = () => {
-    overlay.remove();
-    theme.disconnect();
-    document.removeEventListener('keydown', onKey, true);
-    document.removeEventListener(PANEL_EVENT, onOtherPanel);
-  };
-  const onOtherPanel = () => announcing || close();
+  // changes save as they are made (switches act at once, see docs/settings-panel.md); a reload hint waits for close
+  const onAtOpen = Object.fromEntries(MODULES.map((mod) => [mod.id, isOn(mod)]));
+  let apply = false;
+  let filling = true;
   const save = () => {
-    let reload = false;
-    let apply = false;
+    if (filling) return;
     for (const mod of MODULES) {
       const { '': on, ...fields } = inputs[mod.id];
       const settings = store[mod.id];
       const before = JSON.stringify(settings);
       for (const [key, input] of Object.entries(fields)) settings[key] = mod.clean ? mod.clean(key, value(input)) : value(input);
-      GM_setValue(mod.id, { ...settings });
-      if (on.checked !== isOn(mod)) reload = true;
       enabled[mod.id] = on.checked;
+      if (JSON.stringify(settings) === before) continue;
+      GM_setValue(mod.id, { ...settings });
       if (running[mod.id]?.refresh) running[mod.id].refresh();
-      else if (running[mod.id] && JSON.stringify(settings) !== before) apply = true;
+      else if (running[mod.id]) apply = true;
     }
     GM_setValue('modules', { ...enabled });
-    close();
-    if (reload) toast('Reload kick to switch tweaks on or off');
+  };
+  const close = () => {
+    overlay.remove();
+    theme.disconnect();
+    clearTimeout(resetTimer);
+    document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener(PANEL_EVENT, onOtherPanel);
+    if (MODULES.some((mod) => isOn(mod) !== onAtOpen[mod.id])) toast('Reload kick to switch tweaks on or off');
     else if (apply) toast('Reload kick to apply the changes');
   };
-  const onKey = (e) => e.key === 'Escape' && (e.stopPropagation(), close());
-  const button = (textContent, className, onclick) => h('button', { type: 'button', textContent, className, onclick });
+  const onOtherPanel = () => announcing || close();
+  // keep tab inside the dialog
+  const trapTab = (e) => {
+    const all = [...panel.querySelectorAll('a[href], button, input, select')].filter((el) => !el.disabled && el.offsetParent);
+    const first = all[0];
+    const last = all[all.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === panel)) (e.preventDefault(), last.focus());
+    else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') (e.stopPropagation(), close());
+    else if (e.key === 'Tab') trapTab(e);
+  };
+  // reset applies at once, so it asks twice
+  let resetTimer;
+  const resetLabel = 'reset to defaults';
+  const reset = h('button', { type: 'button', textContent: resetLabel, className: 'kt-link kt-reset', onclick: () => {
+    if (reset.textContent === resetLabel) {
+      reset.textContent = 'click again to reset';
+      resetTimer = setTimeout(() => (reset.textContent = resetLabel), 3000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    reset.textContent = resetLabel;
+    filling = true;
+    fill((mod) => mod.defaults, () => true);
+    filling = false;
+    save();
+  } });
+  const link = (href, textContent, title) => h('a', { href, textContent, title, target: '_blank', rel: 'noopener' });
 
-  const overlay = h('div', { className: 'kt-overlay', onclick: (e) => { if (e.target === overlay) close(); } },
-    h('div', { className: `kt-panel${isDark() ? ' kt-dark' : ''}`, role: 'dialog', ariaLabel: 'kicktweaks settings' },
-      h('header', {},
-        h('h2', { textContent: 'kicktweaks' }),
-        h('span', { textContent: `v${GM_info.script.version}` }),
-        h('span', { className: 'kt-by' }, 'by ', h('a', { href: 'https://github.com/13c37/kicktweaks', target: '_blank', rel: 'noopener', textContent: '13c37', title: 'kicktweaks on github' })),
-        button('×', 'kt-x', close)),
-      h('main', {}, ...(MODULES.length ? MODULES.map(section) : [h('p', { className: 'kt-empty', textContent: 'no tweaks yet' })])),
-      h('footer', {},
-        button('reset to defaults', 'kt-link kt-reset', () => fill((mod) => mod.defaults, () => true)),
-        button('save', 'kt-primary', save),
-        button('close', 'kt-secondary', close))));
+  const panel = h('div', { className: `kt-panel${isDark() ? ' kt-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
+    h('header', {},
+      h('h2', { id: 'kt-title' }, link('https://github.com/13c37/kicktweaks', 'kicktweaks', 'kicktweaks on github'),
+        h('span', { className: 'kt-version', textContent: `v${GM_info.script.version}` })),
+      h('button', { type: 'button', className: 'kt-x', ariaLabel: 'close', title: 'close', onclick: close })),
+    h('main', {}, ...(MODULES.length ? MODULES.map(section) : [h('p', { className: 'kt-empty', textContent: 'no tweaks yet' })])),
+    h('footer', {},
+      reset,
+      h('span', { className: 'kt-by' }, 'maintained by ', link('https://github.com/13c37', '13c37', '13c37 on github'))));
+  panel.setAttribute('aria-labelledby', 'kt-title');
+  const overlay = h('div', { className: 'kt-overlay', onclick: (e) => { if (e.target === overlay) close(); } }, panel);
   // follow kick's theme while the panel is open: kick switches the class on <html>
-  const theme = new MutationObserver(() => overlay.firstChild.classList.toggle('kt-dark', isDark()));
+  const theme = new MutationObserver(() => panel.classList.toggle('kt-dark', isDark()));
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
-  overlay.addEventListener('change', sync);
+  overlay.addEventListener('change', () => (sync(), save()));
+  overlay.addEventListener('input', save);
   fill((mod) => store[mod.id], isOn);
+  filling = false;
   document.addEventListener('keydown', onKey, true);
   document.addEventListener(PANEL_EVENT, onOtherPanel);
   document.body.append(overlay);
+  panel.focus();
 }
 
 const CORE_CSS = `
@@ -321,15 +355,21 @@ const CORE_CSS = `
     font: 15px/1.35 var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif); }
   .kt-panel { color-scheme: light; --bg: #fff; --fg: #0b0e0f; --muted: #5b6469; --line: #d5dadd; --accent: #2fa80b;
     position: relative; inset: auto; display: block; margin: 0; padding: 0; border: 0;
-    box-sizing: border-box; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+    box-sizing: border-box; width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+    overflow: auto; overscroll-behavior: contain; outline: none;
     background: var(--bg); color: var(--fg); border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
   .kt-panel.kt-dark { color-scheme: dark; --bg: #191b1f; --fg: #eff1f2; --muted: #8b9396; --line: #34383c; --accent: #53fc18; box-shadow: 0 0 0 1px #34383c, 0 8px 28px rgba(0, 0, 0, .5); }
   .kt-panel * { box-sizing: border-box; font: inherit; color: inherit; }
-  .kt-panel header, .kt-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--bg); }
-  .kt-panel header { top: 0; border-bottom: 1px solid var(--line); }
-  .kt-panel footer { bottom: 0; border-top: 1px solid var(--line); }
-  .kt-panel h2 { margin: 0; font-size: 20px; font-weight: 800; }
-  .kt-panel header span { color: var(--muted); font-size: 13px; }
+  /* solid bars: nothing see-through (docs/settings-panel.md) */
+  .kt-panel header, .kt-panel footer { position: sticky; z-index: 1; display: flex; align-items: center; gap: 12px; background: var(--bg); }
+  .kt-panel header { top: 0; height: 53px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
+  .kt-panel footer { bottom: 0; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 20px;
+    border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .kt-panel h2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0 auto 0 0; }
+  .kt-panel h2 a { font-size: 17px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .kt-panel h2 a:hover, .kt-by a:hover { text-decoration: underline; }
+  .kt-version { color: var(--muted); font-size: 13px; }
+  .kt-panel .kt-by a { color: inherit; text-decoration: none; }
   .kt-panel main { padding: 0 20px; }
   .kt-module { padding: 8px 0 12px; }
   .kt-empty { margin: 16px 0; color: var(--muted); }
@@ -337,7 +377,7 @@ const CORE_CSS = `
   .kt-head > span { font-size: 17px; font-weight: 800; }
   .kt-head small { font-weight: 400; }
   .kt-panel h3 { margin: 10px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; }
-  .kt-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; cursor: pointer; }
+  .kt-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; cursor: pointer; }
   .kt-row:has(:disabled) { opacity: .5; cursor: default; }
   .kt-fields:not(:has(:enabled)) h3 { opacity: .5; }
   .kt-row small { display: block; color: var(--muted); font-size: 13px; }
@@ -353,11 +393,20 @@ const CORE_CSS = `
   .kt-panel button, .kt-link { border: 0; background: none; cursor: pointer; text-decoration: none; }
   .kt-link { color: var(--muted) !important; font-size: 14px; }
   .kt-link:hover { text-decoration: underline; }
-  .kt-panel footer .kt-reset { margin-right: auto; color: #f4212e !important; }
-  .kt-panel .kt-by a { color: var(--accent); font-weight: 700; text-decoration: none; }
-  .kt-panel .kt-by a:hover { text-decoration: underline; }
-  .kt-x { margin-left: auto; font-size: 26px !important; line-height: 1 !important; padding: 0 4px; }
-  .kt-primary, .kt-secondary { padding: 8px 20px; border-radius: 9999px; font-weight: 700 !important; }
-  .kt-primary { background: var(--accent) !important; color: #000 !important; }
-  .kt-secondary { border: 1px solid var(--line) !important; }
+  .kt-panel footer .kt-reset { padding: 0; color: #f4212e !important; font-size: 13px; }
+  .kt-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* round icon button, the cross drawn in css: no svg markup */
+  .kt-panel .kt-x { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; transition: background-color .2s; }
+  .kt-panel .kt-x:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .kt-x::before, .kt-x::after { content: ""; position: absolute; top: 17px; left: 9px; width: 18px; height: 2px; border-radius: 1px;
+    background: var(--fg); transform: rotate(45deg); }
+  .kt-x::after { transform: rotate(-45deg); }
+  /* small screens: fill the screen, stack text fields and selects under their label */
+  @media (max-width: 600px) {
+    .kt-overlay { place-items: stretch; }
+    .kt-panel { width: 100vw; max-height: none; height: 100vh; height: 100dvh; border-radius: 0; }
+    .kt-row:has(input[type="text"], select) { flex-direction: column; align-items: stretch; gap: 8px; }
+    .kt-row input[type="text"], .kt-row select { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .kt-panel *, .kt-panel *::before { transition: none !important; } }
 `;

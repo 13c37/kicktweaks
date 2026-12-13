@@ -258,14 +258,14 @@ async def main():
         await b.close()
 
         # ── scroll volume, through kick's own slider ───────────────────────────
-        b, ctx, st = await setup(p)
+        b, ctx, st = await setup(p, gm={'player': {'scrollVolume': False}})
         pg = await open_page(ctx, st)
         await wheel(pg, '.volume-track', -100)
         s = await state(pg)
-        check('scroll volume: off by default', s['slider'] == 50 and s['volume'] == 0.5, s)
+        check('scroll volume switched off: the slider stays', s['slider'] == 50 and s['volume'] == 0.5, s)
         await b.close()
 
-        b, ctx, st = await setup(p, gm={'player': {'scrollVolume': True}})
+        b, ctx, st = await setup(p)  # on by default
         pg = await open_page(ctx, st)
         await wheel(pg, '.volume-track', -100)
         s = await state(pg)

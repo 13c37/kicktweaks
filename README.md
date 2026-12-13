@@ -22,7 +22,7 @@ updates arrive automatically through your userscript manager.
 
 ## usage
 
-settings: userscript manager menu on kick.com → **settings**. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading kick. **save** applies right away, **reset to defaults** refills the form and still needs a save, and `esc` closes it. the panel follows kick's dark / light theme.
+settings: userscript manager menu on kick.com → **settings**. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading kick. changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it. the panel follows kick's dark / light theme.
 
 ## troubleshooting
 
@@ -32,6 +32,10 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 - **debug**: open devtools (`f12`) → console and filter for `[kicktweaks]`.
 
 ## changelog
+
+### 0.4.1
+
+- settings: changes save as you make them, without a save button; **reset to defaults** asks once more first. the panel matches the author's x.com scripts: the title links the repo, "maintained by 13c37" in the footer, 600 px wide, full screen on small windows, and `tab` stays inside it
 
 ### 0.4.0
 

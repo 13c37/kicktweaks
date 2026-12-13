@@ -10,7 +10,7 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 - 0.3.0: `desktopLayout` switch in `player` (on by default): kick's desktop layout down to 640 px, so no reload and the full control bar in half-screen windows; compact controls for a narrow player. player suite (50 checks), canary checks the layout at 960 px; checked on real kick.com in chrome (live stream at 1100 / 1000 / 960 / 800 / 680 px: no reload, all 9 buttons, chat input full width; reload at 600 px as intended).
 - 0.4.0: module `sidebar` (on by default): kick's sidebar keeps the open / closed state you picked over its breakpoint resets and reloads (`sidebar:state`); the turbopack hook moved to the core (`onExports`). sidebar suite (12 checks), canary checks it at 1600 → 960 → 1600 px; checked on real kick.com (closed at 1600 stays closed at 1100 / 700 / 1600 and after a reload, open at 1100 stays open at 1050 / 1600 and after a reload).
 - next: nothing planned; the scope is the player (decisions.md). ideas go to issues.
-- open: the settings panel still has the old save button (560 px); xtweaks moved to autosave in f1d446a (`docs/settings-panel.md` there). port it or keep deferring: maintainer's call.
+- 0.4.1: settings panel ported to xtweaks' autosave layout (`docs/settings-panel.md` there): no save button, reset asks twice, 600 px, full screen up to 600 px, focus trap. core suite (51 checks). not yet checked in the real browser.
 - greasy fork: listed as script 610401 (2026-12-11), code and additional info synced from `main` by the push webhook (since 2026-12-12; 0.4.0 synced by hand before it).
 - the maintainer's real-browser check of 0.4.0 passed (2026-12-12).
 

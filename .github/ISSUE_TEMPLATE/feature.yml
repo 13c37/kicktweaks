@@ -1,12 +1,12 @@
 name: tweak idea
-description: something kick.com should do differently
+description: something kick.com or twitch.tv should do differently
 labels: [enhancement]
 body:
   - type: textarea
     id: what
     attributes:
       label: what should change
-      description: what bothers you on kick.com and what the tweak would do about it.
+      description: what bothers you on kick.com or twitch.tv and what the tweak would do about it.
     validations:
       required: true
   - type: textarea

@@ -4,15 +4,20 @@
 // broken module can't take the others down) and builds one settings panel for all of them.
 
 // a second copy (installed twice, or in two managers) would run every tweak twice
-// (a flag on the page's window: at document-start there is no <html> element yet)
+// (a flag on the page's window: at document-start there is no <html> element yet). the flag keeps the name from
+// before the rename, so a kicktweaks copy and a streamtweaks copy also see each other.
 if (unsafeWindow.kicktweaksLoaded) return;
 unsafeWindow.kicktweaksLoaded = true;
 
-const LOG = '[kicktweaks]';
+const LOG = '[streamtweaks]';
+
+// the site this page is on; a module runs only on the sites it lists
+const SITE = location.hostname === 'www.twitch.tv' ? 'twitch' : 'kick';
 
 /**
  * @typedef {object} Module
  * @property {string} id         storage key and css prefix (`kt-<id>-…`), never renamed
+ * @property {string[]} [sites] 'kick', 'twitch': where it runs and shows in the panel; default ['kick']
  * @property {string} name       switch label in the panel
  * @property {string} [hint]     one line under the switch
  * @property {object} defaults   the module's settings
@@ -21,11 +26,11 @@ const LOG = '[kicktweaks]';
  * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
  * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
  * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
- *   refresh, changed settings apply after reloading kick
+ *   refresh, changed settings apply after reloading the page
  */
 /** @type {Module[]} */
 const MODULES = [];
-const defineModule = (mod) => MODULES.push(mod);
+const defineModule = (mod) => { if ((mod.sites || ['kick']).includes(SITE)) MODULES.push(mod); };
 
 const enabled = GM_getValue('modules', {});
 const isOn = (mod) => enabled[mod.id] !== false;
@@ -38,7 +43,7 @@ function h(tag, props, ...children) {
   return el;
 }
 
-// kick is dark unless <html> has the `light` class; the body colour is the fallback for anything else
+// kick is dark unless <html> has the `light` class; the body colour is the fallback for anything else (twitch)
 function isDark() {
   const root = document.documentElement.classList;
   if (root.contains('light')) return false;
@@ -56,11 +61,11 @@ function toast(text) {
   toastTimer = setTimeout(() => el.remove(), 2500);
 }
 
-// ── kick: selectors, pages, route changes, dom changes ────────────────────
-// every selector the script relies on lives here, so a kick update is fixed in one place.
-// `on` lists the pages where it must match; tests/canary.py checks them against the real kick.com.
-// rules: ids, data-testid, aria-label and element names only. kick's class names are tailwind
-// utilities that change with every redesign.
+// ── sites: selectors, pages, route changes, dom changes ───────────────────
+// every selector the script relies on lives here, so a site update is fixed in one place.
+// `on` lists the pages where it must match; tests/canary.py checks them against the real kick.com and twitch.tv.
+// `site` is 'kick' when not given. rules: ids, data-testid, data-a-target, aria-label and element names only.
+// kick's class names are tailwind utilities and twitch's are generated; both change with every redesign.
 const SEL = {
   player: { css: '#injected-channel-player', on: ['channel', 'vod'] },
   video: { css: 'video#video-player', on: ['channel', 'vod'] },
@@ -74,11 +79,13 @@ const SEL = {
   // the player's controls only render while the mouse is over the player, so no page has them on load
   muteButton: { css: '#injected-channel-player button[aria-label^="Mute"], #injected-channel-player button[aria-label^="Unmute"]', on: [] },
   volumeSlider: { css: '#injected-channel-player [role="slider"][aria-label="Volume"]', on: [] },
+  // twitch renders its player controls with the page, also while they are faded out
+  twitchVolumeSlider: { css: 'input[type="range"][data-a-target="player-volume-slider"]', on: ['channel'], site: 'twitch' },
 };
 const $ = (key, root = document) => root.querySelector(SEL[key].css);
 const $$ = (key, root = document) => [...root.querySelectorAll(SEL[key].css)];
 
-// first path segments that are kick pages, not channels
+// first path segments that are kick pages, not channels (on twitch only the canary uses page())
 const RESERVED = new Set(['browse', 'category', 'categories', 'following', 'search', 'dashboard', 'settings', 'subscriptions',
   'drops', 'events', 'kicks', 'terms-of-service', 'privacy-policy', 'community-guidelines', 'popout', 'clips', 'video', 'signup', 'login']);
 
@@ -94,7 +101,7 @@ function page(url = location.href) {
   return { type: 'other', slug };
 }
 
-// kick is a next.js app: it changes pages with history.pushState, without a reload.
+// kick (next.js) and twitch change pages with history.pushState, without a reload.
 // onRoute(fn) calls fn(page()) now and after every change of the path.
 const routeListeners = [];
 let lastPath = location.pathname;
@@ -285,8 +292,8 @@ function openSettings() {
     clearTimeout(resetTimer);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener(PANEL_EVENT, onOtherPanel);
-    if (MODULES.some((mod) => isOn(mod) !== onAtOpen[mod.id])) toast('Reload kick to switch tweaks on or off');
-    else if (apply) toast('Reload kick to apply the changes');
+    if (MODULES.some((mod) => isOn(mod) !== onAtOpen[mod.id])) toast(`Reload ${SITE} to switch tweaks on or off`);
+    else if (apply) toast(`Reload ${SITE} to apply the changes`);
   };
   const onOtherPanel = () => announcing || close();
   // keep tab inside the dialog
@@ -322,7 +329,7 @@ function openSettings() {
 
   const panel = h('div', { className: `kt-panel${isDark() ? ' kt-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
     h('header', {},
-      h('h2', { id: 'kt-title' }, link('https://github.com/13c37/kicktweaks', 'kicktweaks', 'kicktweaks on github'),
+      h('h2', { id: 'kt-title' }, link('https://github.com/13c37/streamtweaks', 'streamtweaks', 'streamtweaks on github'),
         h('span', { className: 'kt-version', textContent: `v${GM_info.script.version}` })),
       h('button', { type: 'button', className: 'kt-x', ariaLabel: 'close', title: 'close', onclick: close })),
     h('main', {}, ...(MODULES.length ? MODULES.map(section) : [h('p', { className: 'kt-empty', textContent: 'no tweaks yet' })])),
@@ -331,7 +338,7 @@ function openSettings() {
       h('span', { className: 'kt-by' }, 'maintained by ', link('https://github.com/13c37', '13c37', '13c37 on github'))));
   panel.setAttribute('aria-labelledby', 'kt-title');
   const overlay = h('div', { className: 'kt-overlay', onclick: (e) => { if (e.target === overlay) close(); } }, panel);
-  // follow kick's theme while the panel is open: kick switches the class on <html>
+  // follow the site's theme while the panel is open: kick switches the class on <html>
   const theme = new MutationObserver(() => panel.classList.toggle('kt-dark', isDark()));
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });

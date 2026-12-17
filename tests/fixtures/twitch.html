@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" class="tw-root--theme-dark">
+<head>
+<meta charset="utf-8">
+<title>twitch fixture</title>
+<!--
+  a small stand-in for twitch.tv, served for every https://www.twitch.tv/… url in the volume suite. it copies what the
+  script relies on (data-a-target, element names), not twitch's looks. modelled on twitch.tv in dec 2026 (see
+  docs/research.md). when twitch changes its markup, change this file first.
+  the volume slider copies twitch's: an <input type=range> 0–1, step 0.01, aria-valuenow 0–100 and 0 while muted, owned
+  by react. like react, it tracks the value the page sets through the element (`slider.value = …`) and ignores the input
+  event that follows; only the native setter plus an input event (what a drag does) reaches the player. a change sets
+  video.volume, unmutes and saves localStorage `volume`, like twitch.
+  #seventv copies 7tv's whole-player wheel volume: a wheel listener on the player that changes video.volume by 10%.
+  controls are always there (twitch fades them out, but keeps them in the page).
+-->
+<style>
+  body { margin: 0; background: #0e0e10; color: #efeff1; font: 14px Inter, sans-serif; }
+  .video-player { position: relative; width: 800px; aspect-ratio: 16 / 9; background: #000; }
+  video { width: 100%; height: 100%; }
+  .controls { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px; }
+  .controls button { width: 30px; height: 30px; }
+  .range { display: flex; width: 110px; }
+  .range input { width: 110px; margin: 0; }
+  .chat { height: 2000px; }
+</style>
+</head>
+<body>
+<div class="video-player" id="player">
+  <video></video>
+  <div class="controls">
+    <button data-a-target="player-play-pause-button" aria-label="Pause (space/k)"></button>
+    <button data-a-target="player-mute-unmute-button" aria-label="Mute (m)"></button>
+    <div class="volume"><label for="player-volume-slider-1">Volume</label>
+      <div><div class="range"><input id="player-volume-slider-1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+        aria-valuetext="0%" class="tw-range" type="range" min="0" max="1" step="0.01" data-a-target="player-volume-slider" data-a-visible="false"></div></div>
+    </div>
+  </div>
+</div>
+<div class="chat">chat</div>
+<script>
+  const video = document.querySelector('video');
+  const slider = document.querySelector('[data-a-target="player-volume-slider"]');
+  const mute = document.querySelector('[data-a-target="player-mute-unmute-button"]');
+  const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const show = () => {
+    const now = video.muted ? 0 : Math.round(video.volume * 100);
+    native.set.call(slider, String(now / 100));
+    tracked = native.get.call(slider);
+    slider.setAttribute('aria-valuenow', String(now));
+    slider.setAttribute('aria-valuetext', now + '%');
+    mute.setAttribute('aria-label', video.muted ? 'Unmute (m)' : 'Mute (m)');
+  };
+  // react's value tracker
+  let tracked = '0';
+  Object.defineProperty(slider, 'value', { configurable: true, get() { return native.get.call(this); },
+    set(v) { tracked = String(v); native.set.call(this, v); } });
+  window.__inputs = 0;
+  slider.addEventListener('input', () => {
+    const v = native.get.call(slider);
+    if (v === tracked) return;
+    window.__inputs++;
+    video.volume = Number(v);
+    video.muted = false;
+    localStorage.setItem('volume', v);
+    show();
+  });
+  mute.addEventListener('click', () => { video.muted = !video.muted; show(); });
+  window.__seventv = 0;
+  document.getElementById('player').addEventListener('wheel', (e) => {
+    e.preventDefault();
+    window.__seventv++;
+    video.volume = Math.min(1, Math.max(0, video.volume + (e.deltaY < 0 ? 0.1 : -0.1)));
+    show();
+  }, { passive: false });
+  const Q = new URLSearchParams(location.search);
+  video.volume = Number(localStorage.getItem('volume') ?? 0.5);
+  video.muted = Q.has('muted');
+  show();
+  window.__ready = true;
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
-// ── test modules: only in tests/.build/kicktweaks.test.user.js (`node build.js --test`) ─────
+// ── test modules: only in tests/.build/streamtweaks.test.user.js (`node build.js --test`) ─────
 // lets tests/core/suite.py check the core (panel, switches, storage, routes, dom observer) before any real
-// tweak exists. never part of kicktweaks.user.js.
+// tweak exists. never part of streamtweaks.user.js.
 unsafeWindow.__kt = { page, SEL, routes: [], dom: 0, started: [] };
 defineModule({
   id: 'test',

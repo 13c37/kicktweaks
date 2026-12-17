@@ -6,6 +6,7 @@
 // button (toggleSidebar), saved in `sidebar:state`. only on kick's desktop page; the phone layout has no sidebar.
 defineModule({
   id: 'sidebar',
+  sites: ['kick'],
   name: 'sidebar',
   hint: 'keeps kick\'s sidebar open or closed as you left it, also when the window is resized or kick is reloaded',
   defaults: {},

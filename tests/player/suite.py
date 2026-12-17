@@ -1,12 +1,12 @@
-"""Player checks for kicktweaks: desktop layout in small windows, position kept across kick's breakpoint reload, quality
-in new tabs, scroll volume.
+"""Player checks for streamtweaks: desktop layout in small windows, position kept across kick's breakpoint reload, vod resume,
+quality in new tabs. scroll volume is in tests/volume.
 
 Runs the release build in headless Chromium on tests/fixtures/kick.html, which plays tests/fixtures/clip.webm and copies
 kick's reload at its 64rem breakpoint (1024px, or 640px with the desktop layout kept), with tests/fixtures/kick.css as
 kick's stylesheet. The GM_* stand-ins are the core suite's; no kick traffic.
 
     node build.js
-    python tests/player/suite.py                     # tests kicktweaks.user.js
+    python tests/player/suite.py                     # tests streamtweaks.user.js
     python tests/player/suite.py path/to/other.user.js
 """
 import asyncio, json, os, sys
@@ -14,7 +14,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'kicktweaks.user.js'
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'streamtweaks.user.js'
 FIXTURE = (ROOT / 'tests' / 'fixtures' / 'kick.html').read_text(encoding='utf-8')
 CLIP = (ROOT / 'tests' / 'fixtures' / 'clip.webm').read_bytes()
 CSS = (ROOT / 'tests' / 'fixtures' / 'kick.css').read_text(encoding='utf-8')
@@ -124,7 +124,7 @@ async def main():
               and s['requests'] == 0 and s['narrow'] is None, s)
         await b.close()
 
-        # ── the bug: without kicktweaks, kick's reload starts the vod over ─────
+        # ── the bug: without streamtweaks, kick's reload starts the vod over ─────
         b, ctx, st = await setup(p, gm={'modules': {'player': False}})
         pg = await open_page(ctx, st)
         await seek(pg, 30)
@@ -255,49 +255,6 @@ async def main():
         pg = await open_page(ctx, st)
         s = await state(pg)
         check('resume switched off: the vod starts from the beginning', s['t'] < 10, s)
-        await b.close()
-
-        # ── scroll volume, through kick's own slider ───────────────────────────
-        b, ctx, st = await setup(p, gm={'player': {'scrollVolume': False}})
-        pg = await open_page(ctx, st)
-        await wheel(pg, '.volume-track', -100)
-        s = await state(pg)
-        check('scroll volume switched off: the slider stays', s['slider'] == 50 and s['volume'] == 0.5, s)
-        await b.close()
-
-        b, ctx, st = await setup(p)  # on by default
-        pg = await open_page(ctx, st)
-        await wheel(pg, '.volume-track', -100)
-        s = await state(pg)
-        check('scroll volume: up on the slider raises it by 5% (default)', s['slider'] == 55 and s['volume'] == 0.55 and not s['muted'], s)
-        check('scroll volume: kick\'s slider, player and volume cookie agree', s['cookie'] == '0.55', s)
-        check('scroll volume: the page does not scroll', s['scroll'] == 0, s)
-        await wheel(pg, 'button[aria-label^="Mute"]', 100)
-        s = await state(pg)
-        check('scroll volume: works over the mute button too', s['slider'] == 50, s)
-        await wheel(pg, 'video#video-player', -100)
-        check('scroll volume: not over the rest of the player', (await state(pg))['slider'] == 50)
-        await wheel(pg, '#chatroom-messages' if await pg.query_selector('#chatroom-messages') else 'nav', -100)
-        check('scroll volume: not outside the player', (await state(pg))['slider'] == 50)
-        for _ in range(12): await wheel(pg, '.volume-track', 100)
-        s = await state(pg)
-        check('scroll volume: down to 0 mutes', s['slider'] == 0 and s['muted'], s)
-        await wheel(pg, '.volume-track', -100)
-        s = await state(pg)
-        check('scroll volume: up again unmutes', s['slider'] == 5 and s['volume'] == 0.05 and not s['muted'], s)
-        await ev(pg, "() => window.__go('/xqc')")
-        await playing(pg)
-        await wheel(pg, '.volume-track', -100)
-        s = await state(pg)
-        check('scroll volume: on a live channel too, muted at start', s['slider'] == 5 and not s['muted'], s)
-        check('no page errors (scroll volume)', not st['errs'], st['errs'])
-        await b.close()
-
-        b, ctx, st = await setup(p, gm={'player': {'scrollVolume': True, 'volumeStep': '1'}})
-        pg = await open_page(ctx, st)
-        for _ in range(3): await wheel(pg, '.volume-track', -100)
-        s = await state(pg)
-        check('scroll volume: a 1% step', s['slider'] == 53 and s['volume'] == 0.53, s)
         await b.close()
 
     failed = [n for n, ok in R if not ok]

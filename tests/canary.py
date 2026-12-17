@@ -1,4 +1,4 @@
-"""Live canary: do kicktweaks' selectors still match the real kick.com?
+"""Live canary: do streamtweaks' selectors still match the real kick.com?
 
 Opens the real kick.com home page, a live channel and one of its vods in headless Chromium with the test build
 (`node build.js --test`) and checks every SEL entry in src/core.js on the pages its `on` list names. Then the channel
@@ -17,8 +17,8 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / 'tests' / '.build' / 'kicktweaks.test.user.js'
-RELEASE = ROOT / 'kicktweaks.user.js'
+SCRIPT = ROOT / 'tests' / '.build' / 'streamtweaks.test.user.js'
+RELEASE = ROOT / 'streamtweaks.user.js'
 SHIMS = (ROOT / 'tests' / 'core' / 'suite.py').read_text(encoding='utf-8').split('SHIMS = r"""', 1)[1].split('"""', 1)[0]
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36'
 
@@ -40,8 +40,8 @@ async def check_page(pg, want):
       const type = kt.page().type;
       const out = { type, missing: [], ok: [] };
       if (type !== want) return { ...out, error: 'page type ' + type + ', expected ' + want };
-      for (const [key, { css, on }] of Object.entries(kt.SEL)) {
-        if (!on.includes(type)) continue;
+      for (const [key, { css, on, site = 'kick' }] of Object.entries(kt.SEL)) {
+        if (site !== 'kick' || !on.includes(type)) continue;
         (document.querySelector(css) ? out.ok : out.missing).push(key);
       }
       return out;

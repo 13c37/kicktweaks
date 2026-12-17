@@ -1,11 +1,11 @@
-"""Sidebar checks for kicktweaks: kick's sidebar keeps the state you picked across breakpoint resets and reloads.
+"""Sidebar checks for streamtweaks: kick's sidebar keeps the state you picked across breakpoint resets and reloads.
 
 Runs the release build in headless Chromium on tests/fixtures/kick.html, whose sidebar copies kick's sidebar store and
 its reset to the breakpoint's default (open from 1280px, closed below) on load and on every breakpoint change. The GM_*
 stand-ins are the core suite's; no kick traffic.
 
     node build.js
-    python tests/sidebar/suite.py                     # tests kicktweaks.user.js
+    python tests/sidebar/suite.py                     # tests streamtweaks.user.js
     python tests/sidebar/suite.py path/to/other.user.js
 """
 import asyncio, json, os, sys
@@ -13,7 +13,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'kicktweaks.user.js'
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'streamtweaks.user.js'
 FIXTURE = (ROOT / 'tests' / 'fixtures' / 'kick.html').read_text(encoding='utf-8')
 CSS = (ROOT / 'tests' / 'fixtures' / 'kick.css').read_text(encoding='utf-8')
 SHIMS = (ROOT / 'tests' / 'core' / 'suite.py').read_text(encoding='utf-8').split('SHIMS = r"""', 1)[1].split('"""', 1)[0]

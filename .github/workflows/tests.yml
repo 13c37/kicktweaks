@@ -3,7 +3,7 @@ name: tests
 on:
   push:
     branches: [main]
-    paths: ['kicktweaks.user.js', 'build.js', 'src/**', 'tests/**', '.github/workflows/**']
+    paths: ['streamtweaks.user.js', 'kicktweaks.user.js', 'build.js', 'src/**', 'tests/**', '.github/workflows/**']
   pull_request:
   workflow_dispatch:
 
@@ -25,11 +25,12 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       # the committed script is what users install: it must be exactly what src/ builds
       - run: node build.js --check
-      - run: node --check kicktweaks.user.js
+      - run: node --check streamtweaks.user.js
       - run: node build.js --test
       - run: python tests/core/suite.py
       - run: python tests/player/suite.py
       - run: python tests/sidebar/suite.py
+      - run: python tests/volume/suite.py
 
   actionlint:
     runs-on: ubuntu-latest

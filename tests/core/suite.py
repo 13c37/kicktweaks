@@ -1,10 +1,10 @@
-"""Core checks for kicktweaks: settings panel, module switches, storage, routes, dom observer, page detection.
+"""Core checks for streamtweaks: settings panel, module switches, storage, routes, dom observer, page detection.
 
 Runs the test build (core + tests/core/module.js) in headless Chromium on tests/fixtures/kick.html, served for every
 https://kick.com/... url. The userscript manager's GM_* functions are stand-ins backed by localStorage; no kick traffic.
 
     node build.js --test
-    python tests/core/suite.py                       # tests tests/.build/kicktweaks.test.user.js
+    python tests/core/suite.py                       # tests tests/.build/streamtweaks.test.user.js
     python tests/core/suite.py path/to/other.user.js
 """
 import asyncio, json, os, sys, urllib.parse
@@ -13,7 +13,7 @@ from playwright.async_api import async_playwright
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent.parent
-SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'tests' / '.build' / 'kicktweaks.test.user.js'
+SCRIPT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'tests' / '.build' / 'streamtweaks.test.user.js'
 FIXTURE = (ROOT / 'tests' / 'fixtures' / 'kick.html').read_text(encoding='utf-8')
 CSS = (ROOT / 'tests' / 'fixtures' / 'kick.css').read_text(encoding='utf-8')
 R = []
@@ -133,14 +133,14 @@ async def main():
         after = await ev(pg, '() => window.__kt.dom')
         check('observe: called after dom changes, once per frame', after == before + 1, (before, after))
 
-        # ── selectors match the fixture (keeps SEL and the fixture in step) ─────
+        # ── kick's selectors match the kick fixture (keeps SEL and the fixture in step; twitch's: tests/volume) ─────
         missing = await ev(pg, """async () => {
           const out = [];
           for (const path of ['/', '/xqc', '/xqc/videos/abc-123']) {
             window.__go(path);
             const type = window.__kt.page().type;
-            for (const [key, { css, on }] of Object.entries(window.__kt.SEL)) {
-              if (on.includes(type) && !document.querySelector(css)) out.push(type + ': ' + key);
+            for (const [key, { css, on, site = 'kick' }] of Object.entries(window.__kt.SEL)) {
+              if (site === 'kick' && on.includes(type) && !document.querySelector(css)) out.push(type + ': ' + key);
             }
           }
           return out;
@@ -206,8 +206,8 @@ async def main():
         got = await ev(pg, "() => { const o = document.querySelector('.kt-overlay'); const t = o.querySelector('header h2 a'); const by = o.querySelector('footer .kt-by'); const r = o.querySelector('.kt-reset');"
                            " return [t.textContent, t.href, by.textContent, by.querySelector('a').href, getComputedStyle(r).color]; }")
         check('panel: title links the repo, footer says maintained by 13c37, reset is red',
-              got == ['kicktweaks', 'https://github.com/13c37/kicktweaks', 'maintained by 13c37', 'https://github.com/13c37', 'rgb(244, 33, 46)'], got)
-        got = await ev(pg, "() => { const p = document.querySelector('.kt-panel'); return [p.getAttribute('role'), p.getAttribute('aria-modal'), document.getElementById(p.getAttribute('aria-labelledby'))?.textContent.startsWith('kicktweaks'), document.activeElement === p]; }")
+              got == ['streamtweaks', 'https://github.com/13c37/streamtweaks', 'maintained by 13c37', 'https://github.com/13c37', 'rgb(244, 33, 46)'], got)
+        got = await ev(pg, "() => { const p = document.querySelector('.kt-panel'); return [p.getAttribute('role'), p.getAttribute('aria-modal'), document.getElementById(p.getAttribute('aria-labelledby'))?.textContent.startsWith('streamtweaks'), document.activeElement === p]; }")
         check('panel: modal dialog labelled by its title, focus moves into it', got == ['dialog', 'true', True, True], got)
         for _ in range(40): await pg.keyboard.press('Tab')
         check('panel: tab stays inside', await ev(pg, "() => !!document.activeElement.closest('.kt-panel')"))
@@ -232,7 +232,7 @@ async def main():
         await b.close()
 
         # ── the release build: the real modules, no test modules ──────────────
-        b, pg, st = await setup(p, script=ROOT / 'kicktweaks.user.js')
+        b, pg, st = await setup(p, script=ROOT / 'streamtweaks.user.js')
         check('release build has no test hook', await ev(pg, '() => window.__kt === undefined'))
         await open_panel(pg)
         names = await ev(pg, "() => [...document.querySelectorAll('.kt-head > span')].map(s => s.firstChild.textContent)")

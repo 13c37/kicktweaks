@@ -1,5 +1,5 @@
 name: bug report
-description: a tweak does not work or breaks something on kick.com
+description: a tweak does not work or breaks something on kick.com or twitch.tv
 labels: [bug]
 body:
   - type: textarea
@@ -13,14 +13,14 @@ body:
     id: url
     attributes:
       label: url
-      description: the kick.com page where it happens (channel, vod, clip, home).
+      description: the kick.com or twitch.tv page where it happens (channel, vod, clip, home).
       placeholder: https://kick.com/…
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: kicktweaks version
+      label: streamtweaks version
       description: shown in the settings panel next to the name.
     validations:
       required: true
@@ -34,13 +34,13 @@ body:
   - type: input
     id: others
     attributes:
-      label: other kick extensions or scripts
-      description: 7tv, nipahtv, kick enhancer, kickmods, … or none. please also try with them switched off.
+      label: other extensions or scripts
+      description: 7tv, nipahtv, kick enhancer, ffz, betterttv, … or none. please also try with them switched off.
     validations:
       required: true
   - type: textarea
     id: console
     attributes:
       label: console output
-      description: devtools (f12) → console, filter for `[kicktweaks]`. paste what shows up, if anything.
+      description: devtools (f12) → console, filter for `[streamtweaks]`. paste what shows up, if anything.
       render: text

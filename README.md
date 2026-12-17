@@ -1,41 +1,50 @@
-# kicktweaks
+# streamtweaks
 
-[![tests](https://github.com/13c37/kicktweaks/actions/workflows/tests.yml/badge.svg)](https://github.com/13c37/kicktweaks/actions/workflows/tests.yml)
-[![greasy fork version](https://img.shields.io/greasyfork/v/610401?label=greasy%20fork)](https://greasyfork.org/en/scripts/610401-kicktweaks)
-[![greasy fork installs](https://img.shields.io/greasyfork/dt/610401?label=installs)](https://greasyfork.org/en/scripts/610401-kicktweaks)
+[![tests](https://github.com/13c37/streamtweaks/actions/workflows/tests.yml/badge.svg)](https://github.com/13c37/streamtweaks/actions/workflows/tests.yml)
+[![greasy fork version](https://img.shields.io/greasyfork/v/610401?label=greasy%20fork)](https://greasyfork.org/en/scripts/610401)
+[![greasy fork installs](https://img.shields.io/greasyfork/dt/610401?label=installs)](https://greasyfork.org/en/scripts/610401)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-a userscript that makes kick.com's player smoother: no more streams reloading and vods restarting when you resize or snap the window, the full desktop player in half-screen windows, and a sidebar that stays open or closed as you left it. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer.
+a userscript with small tweaks for kick.com and twitch.tv: scroll over the volume slider to change the volume, and on kick no more streams reloading and vods restarting when you resize or snap the window, the full desktop player in half-screen windows, and a sidebar that stays open or closed as you left it. every tweak has its own switch in one settings panel. works next to 7tv, nipahtv and kick enhancer. formerly kicktweaks: existing installs update to it by themselves and keep their settings.
 
-| tweak | what it does |
-|---|---|
-| **player** | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last; scroll over the volume control to change the volume, in steps of 1, 2, 5 or 10 % |
-| **sidebar** | keeps kick's left sidebar open or closed as you left it: kick opens or closes it by itself when the window crosses 1280 px, and forgets your choice on reload |
+| tweak | site | what it does |
+|---|---|---|
+| **scroll volume** | kick, twitch | scroll over the volume slider (on kick also the mute button) to change the volume, in steps of 1, 2, 5 or 10 %, like on youtube: only there, not over the whole player, and the page doesn't scroll while you do it |
+| **player** | kick | keeps kick's desktop layout down to 640 px wide, so a half-snapped window keeps all player buttons and the stream doesn't reload (kick switches to its phone layout below 1024 px); keeps a vod's position (and pause) when kick still reloads the player; a vod continues where you stopped, also after closing the tab (a link with `?t=` wins); new tabs start with the quality you picked last |
+| **sidebar** | kick | keeps kick's left sidebar open or closed as you left it: kick opens or closes it by itself when the window crosses 1280 px, and forgets your choice on reload |
 
 ## install
 
 1. install a userscript manager: [violentmonkey](https://violentmonkey.github.io/), [tampermonkey](https://www.tampermonkey.net/) or [scriptcat](https://docs.scriptcat.org/en/).
 2. chrome / edge only: open `chrome://extensions` (or `edge://extensions`), open your manager's **details** and enable **allow user scripts** (on older versions: turn on **developer mode** instead). without this, manifest v3 browsers don't run userscripts.
-3. install the script from **[greasy fork](https://greasyfork.org/en/scripts/610401-kicktweaks)** or from the [latest github release](https://github.com/13c37/kicktweaks/releases/latest/download/kicktweaks.user.js), then reload kick.com.
+3. install the script from **[greasy fork](https://greasyfork.org/en/scripts/610401)** or from the [latest github release](https://github.com/13c37/streamtweaks/releases/latest/download/streamtweaks.user.js), then reload kick.com or twitch.tv.
 
 updates arrive automatically through your userscript manager.
 
 ## usage
 
-settings: userscript manager menu on kick.com → **settings**. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading kick. changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it. the panel follows kick's dark / light theme.
+settings: userscript manager menu on kick.com or twitch.tv → **settings**. the panel shows the tweaks for the site you're on; settings are shared between both sites. every tweak has a switch at the top of its section; switching one on or off takes effect after reloading the page. changes save as you make them, **reset to defaults** asks once more before it resets, and `esc` closes it. the panel follows the site's dark / light theme.
 
 ## troubleshooting
 
-- **nothing happens**: the script isn't running. check that it is enabled for kick.com in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
+- **nothing happens**: the script isn't running. check that it is enabled for kick.com / twitch.tv in the manager and, on chrome / edge, that **allow user scripts** is on (install step 2).
 - **a tweak does nothing, the others work**: it may be switched off in the settings. a tweak that fails logs an error and leaves the others running.
-- **something broke after a kick update**: kick changed its page. [open an issue](https://github.com/13c37/kicktweaks/issues/new/choose) with the url and your other kick extensions.
-- **debug**: open devtools (`f12`) → console and filter for `[kicktweaks]`.
+- **scroll volume on twitch changes by more than one step**: another extension also turns the wheel into volume (7tv: **whole-player scroll volume**). over the slider streamtweaks takes the wheel first; elsewhere the other extension still works.
+- **something broke after a site update**: the site changed its page. [open an issue](https://github.com/13c37/streamtweaks/issues/new/choose) with the url and your other extensions.
+- **debug**: open devtools (`f12`) → console and filter for `[streamtweaks]`.
 
 ## changelog
 
-### 0.4.2
+### 0.5.1
 
 - player and sidebar: work again after a kick update. half-screen windows kept the desktop player but the chat input shrank to a sliver, and the sidebar no longer stayed open or closed as you left it
+
+### 0.5.0
+
+- renamed from kicktweaks to **streamtweaks**, one script for kick and twitch. installs of kicktweaks update to it by themselves and keep their settings
+- twitch (new): scroll over twitch's volume slider to change the volume, like on youtube: only over the slider, not the whole player, and the page doesn't scroll. the step is shared with kick
+- scroll volume is its own tweak now, with its own switch (it was part of **player**); your switch and step carry over
+- the settings panel shows only the tweaks for the site you're on
 
 ### 0.4.1
 

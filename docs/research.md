@@ -55,3 +55,10 @@ the gap: nobody ships **one maintained, tested, cross-browser userscript of smal
 - vod links: take them from the page (`a[data-testid=media-card-thumbnail]` on `/<slug>/videos`). `/api/v2/channels/<slug>/videos` lists `video.uuid`s that are a 404 for some channels (checked 2026-12-11); the working ids are ulid-like (`01a2…`).
 - kick keeps chat settings in `localStorage['chatroom-user-preferences']` (font size, spacing, timestamps, leaderboard, banner): don't duplicate those settings.
 - class names are tailwind utility soup: never select by class; use ids, `data-testid`, `aria-label`, element names.
+
+## twitch.tv page (probed 2026-12-17, live channel, desktop, logged in, 7tv installed)
+
+- react app with client-side routing; markup hooks are `data-a-target` attributes, class names are generated (`ScRange…`, `ScCoreButton…`): never select by class.
+- volume control: mute button `[data-a-target="player-mute-unmute-button"]`, then `input[type="range"][data-a-target="player-volume-slider"]` (min 0, max 1, step 0.01, `aria-valuenow` 0–100 and 0 while muted) inside a wrapper div. both only exist on player pages; the slider widens on hover.
+- the slider is a react-controlled input: setting `.value` directly is undone by react's value tracker. the native `HTMLInputElement.prototype` value setter plus a bubbling `input` event goes through twitch's handler, which sets `video.volume`, unmutes and saves `localStorage.volume` (a plain number string, e.g. `0.05`); mute is `localStorage['video-muted']` (`{"default":true}`).
+- twitch has no wheel handling of its own. 7tv's whole-player scroll volume doesn't get the event when a capture-phase handler on the document stops it, so it adds no second step (checked live: one wheel tick over the slider = one 5 % step, the page didn't scroll).

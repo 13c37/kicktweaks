@@ -3,15 +3,17 @@
 // opening devtools) and reloads the stream: a vod starts again from 0, a live stream drops to a low quality for a
 // moment (docs/research.md). kick keeps the quality only per tab (sessionStorage `stream_quality`).
 // kick doesn't resume vods (logged out, 2026-12-11); a link with ?t=<seconds> is its own way to start somewhere.
-// volume, mute, theatre (t), fullscreen (f) and seeking (arrows) are kick's own and left alone.
+// volume, mute, theatre (t), fullscreen (f) and seeking (arrows) are kick's own and left alone; the mouse wheel over
+// the volume control is the volume module's.
 // the reload comes from kick's two layouts: desktop and phone, switched at 64rem (1024px) by matchMedia and by the same
 // breakpoint in its css. each layout builds its own player, and the phone one hides clip, theatre and quality behind a
 // tap. desktopLayout moves that breakpoint down to 40rem (640px), so a half-snapped window keeps the desktop page.
 defineModule({
   id: 'player',
+  sites: ['kick'],
   name: 'player',
   hint: 'fixes for kick\'s video player',
-  defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true, scrollVolume: true, volumeStep: '5' },
+  defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true },
   fields: [
     ['playback', [
       ['desktopLayout', 'keep the desktop layout in small windows', 'switch', 'down to 640px: no reload and all player buttons when the window gets narrow; applies after reloading kick'],
@@ -19,11 +21,9 @@ defineModule({
       ['resume', 'continue vods where you stopped', 'switch', 'also after closing the tab; a link with ?t= wins'],
       ['quality', 'remember the quality in new tabs', 'switch', 'kick forgets it in every new tab'],
     ]],
-    ['controls', [
-      ['scrollVolume', 'scroll over the volume control to change the volume', 'switch', 'over kick\'s mute button and volume slider'],
-      ['volumeStep', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['5', '5%'], ['10', '10%']]],
-    ]],
   ],
+  // scrollVolume and volumeStep moved to the volume module in 0.5.0 (its load() takes them over)
+  load(settings) { delete settings.scrollVolume; delete settings.volumeStep; },
   start(settings) {
     // every setting but desktopLayout is read when it is needed, so saving the panel applies it without a reload
     const layout = settings.desktopLayout;
@@ -128,25 +128,6 @@ defineModule({
       if (!hooked.has(v)) hook(v);
       if (v.readyState >= 1) setTimeout(() => { restore(v); resume(v); });
     });
-
-    // through kick's own slider (a pointer press on its track), so the slider, the player and kick's volume cookie agree;
-    // setting video.volume directly leaves kick's slider and cookie behind
-    document.addEventListener('wheel', (e) => {
-      if (!settings.scrollVolume || e.deltaY === 0) return;
-      const slider = $('volumeSlider');
-      const mute = $('muteButton');
-      const area = mute?.parentElement;
-      if (!slider || !area?.contains(slider) || !area.contains(e.target)) return;
-      e.preventDefault();
-      const track = slider.parentElement.parentElement;
-      const step = (Number(settings.volumeStep) || 5) * (e.deltaY < 0 ? 1 : -1);
-      const volume = Math.min(100, Math.max(0, Number(slider.getAttribute('aria-valuenow')) + step));
-      const box = track.getBoundingClientRect();
-      const at = { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
-        clientX: box.left + box.width * volume / 100, clientY: box.top + box.height / 2, button: 0 };
-      track.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
-      track.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
-    }, { passive: false, capture: true });
 
     return { refresh() { if (settings.desktopLayout !== layout) toast('reload kick to switch the layout'); } };
   },

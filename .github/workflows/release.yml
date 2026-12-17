@@ -8,7 +8,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ['kicktweaks.user.js', '.github/workflows/release.yml']
+    paths: ['streamtweaks.user.js', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions: {}
@@ -26,7 +26,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      SCRIPT: kicktweaks.user.js
+      SCRIPT: streamtweaks.user.js
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -73,7 +73,7 @@ jobs:
             exit 1
           fi
           # shellcheck disable=SC2016 # backticks are literal markdown, not command substitution
-          printf '\ninstall: click `%s` below with a userscript manager installed, or get it from [greasy fork](https://greasyfork.org/en/scripts/610401-kicktweaks).\n' "$SCRIPT" >> notes.md
+          printf '\ninstall: click `%s` below with a userscript manager installed, or get it from [greasy fork](https://greasyfork.org/en/scripts/610401).\n' "$SCRIPT" >> notes.md
           cat notes.md
 
       - name: syntax check

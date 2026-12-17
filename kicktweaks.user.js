@@ -1,16 +1,17 @@
 // ==UserScript==
-// @name         kicktweaks
+// @name         streamtweaks
 // @namespace    https://github.com/13c37/kicktweaks
-// @version      0.4.2
-// @description  Small tweaks for kick.com in one script, each with its own switch: streams and VODs that don't reload when you resize the window, VOD resume, scroll volume and a sidebar that stays as you left it. Works next to 7TV, NipahTV and Kick Enhancer.
+// @version      0.5.1
+// @description  Small tweaks for Kick and Twitch in one script, each with its own switch: scroll over the volume slider to change the volume, and on Kick streams and VODs that don't reload when you resize the window, VOD resume and a sidebar that stays as you left it. Works next to 7TV, NipahTV and Kick Enhancer.
 // @author       13c37
 // @license      MIT
-// @homepageURL  https://github.com/13c37/kicktweaks
-// @supportURL   https://github.com/13c37/kicktweaks/issues
-// @downloadURL  https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js
-// @updateURL    https://raw.githubusercontent.com/13c37/kicktweaks/main/kicktweaks.user.js
+// @homepageURL  https://github.com/13c37/streamtweaks
+// @supportURL   https://github.com/13c37/streamtweaks/issues
+// @downloadURL  https://raw.githubusercontent.com/13c37/streamtweaks/main/streamtweaks.user.js
+// @updateURL    https://raw.githubusercontent.com/13c37/streamtweaks/main/streamtweaks.user.js
 // @match        https://kick.com/*
 // @exclude      https://kick.com/dashboard*
+// @match        https://www.twitch.tv/*
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -35,15 +36,20 @@
   // broken module can't take the others down) and builds one settings panel for all of them.
 
   // a second copy (installed twice, or in two managers) would run every tweak twice
-  // (a flag on the page's window: at document-start there is no <html> element yet)
+  // (a flag on the page's window: at document-start there is no <html> element yet). the flag keeps the name from
+  // before the rename, so a kicktweaks copy and a streamtweaks copy also see each other.
   if (unsafeWindow.kicktweaksLoaded) return;
   unsafeWindow.kicktweaksLoaded = true;
 
-  const LOG = '[kicktweaks]';
+  const LOG = '[streamtweaks]';
+
+  // the site this page is on; a module runs only on the sites it lists
+  const SITE = location.hostname === 'www.twitch.tv' ? 'twitch' : 'kick';
 
   /**
    * @typedef {object} Module
    * @property {string} id         storage key and css prefix (`kt-<id>-…`), never renamed
+   * @property {string[]} [sites] 'kick', 'twitch': where it runs and shows in the panel; default ['kick']
    * @property {string} name       switch label in the panel
    * @property {string} [hint]     one line under the switch
    * @property {object} defaults   the module's settings
@@ -52,11 +58,11 @@
    * @property {(key: string, value: any) => any} [clean]  cleans a form value before it is saved
    * @property {(inputs: object) => void} [sync]     enables / disables fields that depend on others
    * @property {(settings: object) => ({ refresh?: () => void } | void)} start  runs once, if switched on; without
-   *   refresh, changed settings apply after reloading kick
+   *   refresh, changed settings apply after reloading the page
    */
   /** @type {Module[]} */
   const MODULES = [];
-  const defineModule = (mod) => MODULES.push(mod);
+  const defineModule = (mod) => { if ((mod.sites || ['kick']).includes(SITE)) MODULES.push(mod); };
 
   const enabled = GM_getValue('modules', {});
   const isOn = (mod) => enabled[mod.id] !== false;
@@ -69,7 +75,7 @@
     return el;
   }
 
-  // kick is dark unless <html> has the `light` class; the body colour is the fallback for anything else
+  // kick is dark unless <html> has the `light` class; the body colour is the fallback for anything else (twitch)
   function isDark() {
     const root = document.documentElement.classList;
     if (root.contains('light')) return false;
@@ -87,11 +93,11 @@
     toastTimer = setTimeout(() => el.remove(), 2500);
   }
 
-  // ── kick: selectors, pages, route changes, dom changes ────────────────────
-  // every selector the script relies on lives here, so a kick update is fixed in one place.
-  // `on` lists the pages where it must match; tests/canary.py checks them against the real kick.com.
-  // rules: ids, data-testid, aria-label and element names only. kick's class names are tailwind
-  // utilities that change with every redesign.
+  // ── sites: selectors, pages, route changes, dom changes ───────────────────
+  // every selector the script relies on lives here, so a site update is fixed in one place.
+  // `on` lists the pages where it must match; tests/canary.py checks them against the real kick.com and twitch.tv.
+  // `site` is 'kick' when not given. rules: ids, data-testid, data-a-target, aria-label and element names only.
+  // kick's class names are tailwind utilities and twitch's are generated; both change with every redesign.
   const SEL = {
     player: { css: '#injected-channel-player', on: ['channel', 'vod'] },
     video: { css: 'video#video-player', on: ['channel', 'vod'] },
@@ -105,11 +111,13 @@
     // the player's controls only render while the mouse is over the player, so no page has them on load
     muteButton: { css: '#injected-channel-player button[aria-label^="Mute"], #injected-channel-player button[aria-label^="Unmute"]', on: [] },
     volumeSlider: { css: '#injected-channel-player [role="slider"][aria-label="Volume"]', on: [] },
+    // twitch renders its player controls with the page, also while they are faded out
+    twitchVolumeSlider: { css: 'input[type="range"][data-a-target="player-volume-slider"]', on: ['channel'], site: 'twitch' },
   };
   const $ = (key, root = document) => root.querySelector(SEL[key].css);
   const $$ = (key, root = document) => [...root.querySelectorAll(SEL[key].css)];
 
-  // first path segments that are kick pages, not channels
+  // first path segments that are kick pages, not channels (on twitch only the canary uses page())
   const RESERVED = new Set(['browse', 'category', 'categories', 'following', 'search', 'dashboard', 'settings', 'subscriptions',
     'drops', 'events', 'kicks', 'terms-of-service', 'privacy-policy', 'community-guidelines', 'popout', 'clips', 'video', 'signup', 'login']);
 
@@ -125,7 +133,7 @@
     return { type: 'other', slug };
   }
 
-  // kick is a next.js app: it changes pages with history.pushState, without a reload.
+  // kick (next.js) and twitch change pages with history.pushState, without a reload.
   // onRoute(fn) calls fn(page()) now and after every change of the path.
   const routeListeners = [];
   let lastPath = location.pathname;
@@ -322,8 +330,8 @@
       clearTimeout(resetTimer);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener(PANEL_EVENT, onOtherPanel);
-      if (MODULES.some((mod) => isOn(mod) !== onAtOpen[mod.id])) toast('Reload kick to switch tweaks on or off');
-      else if (apply) toast('Reload kick to apply the changes');
+      if (MODULES.some((mod) => isOn(mod) !== onAtOpen[mod.id])) toast(`Reload ${SITE} to switch tweaks on or off`);
+      else if (apply) toast(`Reload ${SITE} to apply the changes`);
     };
     const onOtherPanel = () => announcing || close();
     // keep tab inside the dialog
@@ -359,7 +367,7 @@
 
     const panel = h('div', { className: `kt-panel${isDark() ? ' kt-dark' : ''}`, role: 'dialog', ariaModal: 'true', tabIndex: -1 },
       h('header', {},
-        h('h2', { id: 'kt-title' }, link('https://github.com/13c37/kicktweaks', 'kicktweaks', 'kicktweaks on github'),
+        h('h2', { id: 'kt-title' }, link('https://github.com/13c37/streamtweaks', 'streamtweaks', 'streamtweaks on github'),
           h('span', { className: 'kt-version', textContent: `v${GM_info.script.version}` })),
         h('button', { type: 'button', className: 'kt-x', ariaLabel: 'close', title: 'close', onclick: close })),
       h('main', {}, ...(MODULES.length ? MODULES.map(section) : [h('p', { className: 'kt-empty', textContent: 'no tweaks yet' })])),
@@ -368,7 +376,7 @@
         h('span', { className: 'kt-by' }, 'maintained by ', link('https://github.com/13c37', '13c37', '13c37 on github'))));
     panel.setAttribute('aria-labelledby', 'kt-title');
     const overlay = h('div', { className: 'kt-overlay', onclick: (e) => { if (e.target === overlay) close(); } }, panel);
-    // follow kick's theme while the panel is open: kick switches the class on <html>
+    // follow the site's theme while the panel is open: kick switches the class on <html>
     const theme = new MutationObserver(() => panel.classList.toggle('kt-dark', isDark()));
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     theme.observe(document.body, { attributes: true, attributeFilter: ['style'] });
@@ -453,15 +461,17 @@
   // opening devtools) and reloads the stream: a vod starts again from 0, a live stream drops to a low quality for a
   // moment (docs/research.md). kick keeps the quality only per tab (sessionStorage `stream_quality`).
   // kick doesn't resume vods (logged out, 2026-12-11); a link with ?t=<seconds> is its own way to start somewhere.
-  // volume, mute, theatre (t), fullscreen (f) and seeking (arrows) are kick's own and left alone.
+  // volume, mute, theatre (t), fullscreen (f) and seeking (arrows) are kick's own and left alone; the mouse wheel over
+  // the volume control is the volume module's.
   // the reload comes from kick's two layouts: desktop and phone, switched at 64rem (1024px) by matchMedia and by the same
   // breakpoint in its css. each layout builds its own player, and the phone one hides clip, theatre and quality behind a
   // tap. desktopLayout moves that breakpoint down to 40rem (640px), so a half-snapped window keeps the desktop page.
   defineModule({
     id: 'player',
+    sites: ['kick'],
     name: 'player',
     hint: 'fixes for kick\'s video player',
-    defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true, scrollVolume: true, volumeStep: '5' },
+    defaults: { desktopLayout: true, keepPosition: true, resume: true, quality: true },
     fields: [
       ['playback', [
         ['desktopLayout', 'keep the desktop layout in small windows', 'switch', 'down to 640px: no reload and all player buttons when the window gets narrow; applies after reloading kick'],
@@ -469,11 +479,9 @@
         ['resume', 'continue vods where you stopped', 'switch', 'also after closing the tab; a link with ?t= wins'],
         ['quality', 'remember the quality in new tabs', 'switch', 'kick forgets it in every new tab'],
       ]],
-      ['controls', [
-        ['scrollVolume', 'scroll over the volume control to change the volume', 'switch', 'over kick\'s mute button and volume slider'],
-        ['volumeStep', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['5', '5%'], ['10', '10%']]],
-      ]],
     ],
+    // scrollVolume and volumeStep moved to the volume module in 0.5.0 (its load() takes them over)
+    load(settings) { delete settings.scrollVolume; delete settings.volumeStep; },
     start(settings) {
       // every setting but desktopLayout is read when it is needed, so saving the panel applies it without a reload
       const layout = settings.desktopLayout;
@@ -578,25 +586,6 @@
         if (!hooked.has(v)) hook(v);
         if (v.readyState >= 1) setTimeout(() => { restore(v); resume(v); });
       });
-
-      // through kick's own slider (a pointer press on its track), so the slider, the player and kick's volume cookie agree;
-      // setting video.volume directly leaves kick's slider and cookie behind
-      document.addEventListener('wheel', (e) => {
-        if (!settings.scrollVolume || e.deltaY === 0) return;
-        const slider = $('volumeSlider');
-        const mute = $('muteButton');
-        const area = mute?.parentElement;
-        if (!slider || !area?.contains(slider) || !area.contains(e.target)) return;
-        e.preventDefault();
-        const track = slider.parentElement.parentElement;
-        const step = (Number(settings.volumeStep) || 5) * (e.deltaY < 0 ? 1 : -1);
-        const volume = Math.min(100, Math.max(0, Number(slider.getAttribute('aria-valuenow')) + step));
-        const box = track.getBoundingClientRect();
-        const at = { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
-          clientX: box.left + box.width * volume / 100, clientY: box.top + box.height / 2, button: 0 };
-        track.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
-        track.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
-      }, { passive: false, capture: true });
 
       return { refresh() { if (settings.desktopLayout !== layout) toast('reload kick to switch the layout'); } };
     },
@@ -727,6 +716,91 @@
     });
   }
 
+  // ── volume: the mouse wheel over the player's volume control ───────────────
+  // shared by both sites: up raises, down lowers by the step, clamped to 0–100 %, and the page doesn't scroll, only while
+  // the mouse is over the control (youtube-style: the rest of the player and the page scroll as usual). the event stops
+  // there, so a whole-player wheel volume (7tv on twitch) doesn't change it a second time.
+  // each site's adapter finds its slider under the mouse and sets the volume through that slider, the way a click or a
+  // drag would: then the slider, the player and the site's saved volume agree and a muted player unmutes. setting
+  // video.volume directly leaves the site's slider and saved volume behind.
+  const VOLUME = {
+    // kick: a radix slider (role=slider, aria-valuenow 0–100, 0 while muted) next to the mute button; a pointer press on its
+    // track sets the volume and kick's volume cookie. over the mute button and the slider.
+    kick: {
+      where: 'kick\'s mute button and volume slider',
+      find(target) {
+        const slider = $('volumeSlider');
+        const area = $('muteButton')?.parentElement;
+        return slider && area?.contains(slider) && area.contains(target) ? slider : null;
+      },
+      get: (slider) => Number(slider.getAttribute('aria-valuenow')),
+      set(slider, volume) {
+        const track = slider.parentElement.parentElement;
+        const box = track.getBoundingClientRect();
+        const at = { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+          clientX: box.left + box.width * volume / 100, clientY: box.top + box.height / 2, button: 0 };
+        track.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
+        track.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
+      },
+    },
+    // twitch: an <input type=range> (0–1, step 0.01, aria-valuenow 0–100, 0 while muted) in react; the native value setter
+    // and an input event are what a drag does: player, slider and localStorage `volume` follow (checked live 2026-12-17).
+    // only over the slider itself, not the mute button.
+    twitch: {
+      where: 'twitch\'s volume slider',
+      find(target) {
+        const slider = $('twitchVolumeSlider');
+        return slider && slider.parentElement.contains(target) ? slider : null;
+      },
+      get: (slider) => Number(slider.getAttribute('aria-valuenow')),
+      set(slider, volume) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, String(volume / 100));
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+        slider.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+    },
+  };
+
+  defineModule({
+    id: 'volume',
+    sites: ['kick', 'twitch'],
+    name: 'scroll volume',
+    hint: `the mouse wheel over ${VOLUME[SITE].where} changes the volume`,
+    defaults: { step: '5' },
+    fields: [
+      ['controls', [
+        ['step', 'volume step per scroll', [['1', '1%'], ['2', '2%'], ['5', '5%'], ['10', '10%']]],
+      ]],
+    ],
+    // up to 0.4.x the player module had these as scrollVolume and volumeStep: taken over once
+    load(settings) {
+      const old = GM_getValue('player', {});
+      if (GM_getValue('volume', null) !== null || !('scrollVolume' in old || 'volumeStep' in old)) return;
+      if (old.volumeStep) settings.step = old.volumeStep;
+      GM_setValue('volume', { ...settings });
+      if (old.scrollVolume === false && !('volume' in enabled)) {
+        enabled.volume = false;
+        GM_setValue('modules', { ...enabled });
+      }
+    },
+    start(settings) {
+      const site = VOLUME[SITE];
+      document.addEventListener('wheel', (e) => {
+        if (e.deltaY === 0) return;
+        const slider = site.find(e.target);
+        if (!slider) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const step = (Number(settings.step) || 5) * (e.deltaY < 0 ? 1 : -1);
+        const now = site.get(slider);
+        const volume = Math.min(100, Math.max(0, now + step));
+        if (volume !== now) site.set(slider, volume);
+      }, { passive: false, capture: true });
+      // the step is read on every wheel
+      return { refresh() {} };
+    },
+  });
+
   // ── sidebar: keeps kick's sidebar open or closed ───────────────────────────
   // kick resets its left sidebar whenever the window crosses one of its breakpoints: open from 1280px, closed below,
   // whatever you picked, because an effect calls updateSidebar(<default for the width>, false) on every breakpoint
@@ -735,6 +809,7 @@
   // button (toggleSidebar), saved in `sidebar:state`. only on kick's desktop page; the phone layout has no sidebar.
   defineModule({
     id: 'sidebar',
+    sites: ['kick'],
     name: 'sidebar',
     hint: 'keeps kick\'s sidebar open or closed as you left it, also when the window is resized or kick is reloaded',
     defaults: {},

@@ -11,6 +11,7 @@ kicktweaks: small, switchable kick.com tweaks in one tested userscript. backgrou
 - 0.4.0: module `sidebar` (on by default): kick's sidebar keeps the open / closed state you picked over its breakpoint resets and reloads (`sidebar:state`); the turbopack hook moved to the core (`onExports`). sidebar suite (12 checks), canary checks it at 1600 → 960 → 1600 px; checked on real kick.com (closed at 1600 stays closed at 1100 / 700 / 1600 and after a reload, open at 1100 stays open at 1050 / 1600 and after a reload).
 - next: nothing planned; the scope is the player (decisions.md). ideas go to issues.
 - 0.4.1: settings panel ported to xtweaks' autosave layout (`docs/settings-panel.md` there): no save button, reset asks twice, 600 px, full screen up to 600 px, focus trap. core suite (51 checks). scroll volume on by default (checked in the real browser since 0.2.0). the maintainer checked the panel in the real browser (2026-12-13).
+- 0.4.2 (2026-12-17): kick started nesting modules in its turbopack chunks, so the `onExports` hook missed `breakPoints` and the sidebar store (the canary caught it: chat input 22 px at 960 px, sidebar reopened). the hook now finds factories at any depth; the fixture uses the nested format; canary green again.
 - greasy fork: listed as script 610401 (2026-12-11), code and additional info synced from `main` by the push webhook (since 2026-12-12; 0.4.0 synced by hand before it).
 - the maintainer's real-browser check of 0.4.0 passed (2026-12-12).
 

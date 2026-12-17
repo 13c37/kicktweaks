@@ -33,6 +33,10 @@ settings: userscript manager menu on kick.com → **settings**. every tweak has 
 
 ## changelog
 
+### 0.4.2
+
+- player and sidebar: work again after a kick update. half-screen windows kept the desktop player but the chat input shrank to a sliver, and the sidebar no longer stayed open or closed as you left it
+
 ### 0.4.1
 
 - settings: changes save as you make them, without a save button; **reset to defaults** asks once more first. the panel matches the author's x.com scripts: the title links the repo, "maintained by 13c37" in the footer, 600 px wide, full screen on small windows, and `tab` stays inside it

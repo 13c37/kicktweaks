@@ -148,7 +148,8 @@ function observe(fn) {
 }
 
 // kick's bundles are turbopack chunks: they push [script, id, factory, id, factory, …] onto globalThis.TURBOPACK, an
-// array until kick's runtime replaces it with { push } and runs what was queued. a factory exports through
+// array until kick's runtime replaces it with { push } and runs what was queued. since 2026-12 most chunks nest their
+// modules in an array after the script, [script, [id, factory, …], id, factory], so factories are found at any depth. a factory exports through
 // ctx.s([name, 0, value, …]) or ([name, getter, setter?, …]). onExports(fn) calls fn(exp) for every export list before
 // kick reads it: exp.has(name), exp.get(name) and exp.wrap(name, (value) => replacement). needs document-start.
 const exportListeners = [];
@@ -192,16 +193,21 @@ function onExports(fn) {
     }
     return factory.apply(this, arguments);
   };
-  const patch = (chunk) => {
-    if (Array.isArray(chunk)) for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
+  const patch = (chunk, from = 1) => {
+    if (Array.isArray(chunk)) {
+      for (let i = from; i < chunk.length; i++) {
+        if (typeof chunk[i] === 'function') chunk[i] = wrap(chunk[i]);
+        else if (Array.isArray(chunk[i])) patch(chunk[i], 0);
+      }
+    }
     return chunk;
   };
   const hook = (target) => {
     if (!target || typeof target.push !== 'function' || target.__kt) return target;
     const push = target.push;
-    Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map(patch)); } });
+    Object.defineProperty(target, 'push', { configurable: true, writable: true, value(...chunks) { return push.apply(this, chunks.map((chunk) => patch(chunk))); } });
     Object.defineProperty(target, '__kt', { value: true });
-    if (Array.isArray(target)) target.forEach(patch);
+    if (Array.isArray(target)) target.forEach((chunk) => patch(chunk));
     return target;
   };
   let current = hook(unsafeWindow.TURBOPACK);

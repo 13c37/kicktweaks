@@ -35,6 +35,10 @@ settings: userscript manager menu on kick.com or twitch.tv → **settings**. the
 
 ## changelog
 
+### 0.5.1
+
+- player and sidebar: work again after a kick update. half-screen windows kept the desktop player but the chat input shrank to a sliver, and the sidebar no longer stayed open or closed as you left it
+
 ### 0.5.0
 
 - renamed from kicktweaks to **streamtweaks**, one script for kick and twitch. installs of kicktweaks update to it by themselves and keep their settings

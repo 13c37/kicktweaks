@@ -35,7 +35,8 @@
 <link rel="stylesheet" href="https://assets.kick.com/main/_next/static/chunks/fixture.css?dpl=test">
 <script>
   // kick's bundles: chunks push [script, id, factory, …] onto globalThis.TURBOPACK, an array until the runtime takes it
-  // over with { push }; a factory exports with ctx.s([name, kind, value, …])
+  // over with { push }; a factory exports with ctx.s([name, kind, value, …]). since 2026-12 most chunks nest their
+  // modules in an array after the script: [script, [id, factory, …], id, factory] (late.js below)
   (globalThis.TURBOPACK || (globalThis.TURBOPACK = [])).push(['early.js', 1, (e) => {
     const points = { mobile: 640, tablet: 768, desktop: 1024, desktopLarge: 1280 };
     e.s(['breakPoints', 0, points]);
@@ -43,17 +44,21 @@
   }]);
   (() => {
     const ctx = { s(list) { this.exports = list; } };
-    const run = (chunk) => { for (let i = 1; i < chunk.length; i++) if (typeof chunk[i] === 'function') chunk[i](Object.create(ctx)); };
+    const run = (chunk, from = 1) => {
+      for (let i = from; i < chunk.length; i++) {
+        if (Array.isArray(chunk[i])) run(chunk[i], 0);
+        else if (typeof chunk[i] === 'function') chunk[i](Object.create(ctx));
+      }
+    };
     const early = globalThis.TURBOPACK;
     globalThis.TURBOPACK = { push: run };
-    early.forEach(run);
+    early.forEach((chunk) => run(chunk));
   })();
-  globalThis.TURBOPACK.push(['late.js', 2, (e) => {
+  globalThis.TURBOPACK.push(['late.js', [2, (e) => {
     const points = { mobile: 640, tablet: 768, desktop: 1024, desktopLarge: 1280 };
     e.s(['breakPoints', 0, points]);
     window.__lateBreakPoints = points;
-  }]);
-  globalThis.TURBOPACK.push(['sidebar.js', 3, (e) => {
+  }, 3, (e) => {
     // kick: a zustand store behind a context provider; here one plain store, useStore(selector) reads it
     const listeners = new Set();
     const set = (part) => { Object.assign(state, part); listeners.forEach((fn) => fn()); };
@@ -64,7 +69,7 @@
     };
     e.s(['useSidebarContext', 0, () => ({ isSidebarOpen: state.state === 'open' }), 'useStore', 0, (selector) => selector(state)]);
     window.__sidebar = { exports: e.exports, listeners };
-  }]);
+  }], 4, () => {}]);
 </script>
 </head>
 <body>
